@@ -54,7 +54,7 @@ jobs:
           Get-ChildItem dist -File | Format-Table Name, Length
 
       - name: Upload workflow artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: TokenLedger-release-zips
           path: |
