@@ -27,6 +27,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install Python test dependencies
+        run: python -m pip install zstandard==0.25.0
+
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
@@ -51,6 +54,7 @@ jobs:
       - name: Run unit and Rust/Python parity tests
         shell: pwsh
         run: |
+          $env:PYTHONUTF8 = '1'
           $env:TOKEN_LEDGER_PYTHON = (Get-Command python).Source
           python -m unittest discover -s tests -p "test_*.py" -v
 
