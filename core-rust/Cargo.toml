@@ -1,0 +1,46 @@
+[package]
+name = "ledger-core"
+version = "1.8.0"
+edition = "2021"
+description = "Local read-only token usage scanner, HTTP service and tray shell for Token Ledger"
+license = "MIT"
+
+[lib]
+name = "ledger_core"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ledger-core"
+path = "src/main.rs"
+
+[[bin]]
+name = "TokenLedger"
+path = "src/bin/TokenLedger.rs"
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+sha1 = "0.10"
+tiny_http = "0.12"
+zstd = "0.13"
+memchr = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+    "Win32_System_LibraryLoader",
+] }
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

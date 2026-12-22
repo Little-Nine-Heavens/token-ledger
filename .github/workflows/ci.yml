@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows-build-and-test:
+    name: Windows · Rust build + unit & parity tests
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core-rust/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('core-rust/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      - name: Build Rust release binaries
+        working-directory: core-rust
+        run: cargo build --release --locked
+
+      - name: Verify version command
+        shell: pwsh
+        run: '& ".\core-rust\target\release\ledger-core.exe" version'
+
+      - name: Run unit and Rust/Python parity tests
+        shell: pwsh
+        run: |
+          $env:TOKEN_LEDGER_PYTHON = (Get-Command python).Source
+          python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Build single-file and portable packages
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\package_single_exe.ps1 -OutputDir dist\ci
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\package_portable.ps1 -OutputDir dist\ci
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TokenLedger-windows-ci
+          path: dist/ci/**
+          if-no-files-found: error
+          retention-days: 7

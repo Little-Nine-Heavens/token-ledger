@@ -1,0 +1,1974 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Token 计费管理器</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%226%22%20y1%3D%222%22%20x2%3D%2243%22%20y2%3D%2247%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%3Cstop%20stop-color%3D%22%231E6049%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%230C2F24%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%2248%22%20height%3D%2248%22%20rx%3D%2214%22%20fill%3D%22url%28%23g%29%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2226%22%20width%3D%226.5%22%20height%3D%2213%22%20rx%3D%222%22%20fill%3D%22%2374CEB0%22%2F%3E%3Crect%20x%3D%2220.75%22%20y%3D%2219%22%20width%3D%226.5%22%20height%3D%2220%22%20rx%3D%222%22%20fill%3D%22%23B7EEDC%22%2F%3E%3Crect%20x%3D%2230.5%22%20y%3D%2211%22%20width%3D%226.5%22%20height%3D%2228%22%20rx%3D%222%22%20fill%3D%22%23F7F1DF%22%2F%3E%3Cpath%20d%3D%22M13%208.6l1.35%203.55%203.55%201.35-3.55%201.35L13%2018.4l-1.35-3.55L8.1%2013.5l3.55-1.35z%22%20fill%3D%22%23F2C173%22%2F%3E%3C%2Fsvg%3E">
+<style>
+:root {
+  --bg: #f2f0e9;
+  --surface: #fffdf8;
+  --surface-2: #f8f6ef;
+  --ink: #16211b;
+  --ink-2: #3e4b43;
+  --muted: #788178;
+  --line: #e5e0d5;
+  --line-strong: #d5d0c2;
+  --accent: #0e6b55;
+  --accent-soft: #e3f0ea;
+  --danger: #ac4235;
+  --shadow: 0 6px 22px rgba(25, 37, 30, .045);
+  --radius: 20px;
+  --c-input: #0E6B55;
+  --c-cache: #69B7A4;
+  --c-cwrite: #B4DDD3;
+  --c-output: #E29A3E;
+  --c-unknown: #B9B3A5;
+  --font: "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
+  --mono: "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+* { box-sizing: border-box; }
+html { min-width: 320px; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--ink);
+  font: 14px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(1100px 460px at 88% -8%, rgba(189, 218, 203, .55) 0, rgba(189, 218, 203, 0) 64%),
+    radial-gradient(760px 380px at -5% 12%, rgba(238, 215, 182, .36) 0, rgba(238, 215, 182, 0) 62%),
+    var(--bg);
+}
+::selection { background: rgba(14, 107, 85, .18); }
+button, input, select { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+.is-hidden { display: none !important; }
+.shell { max-width: 1440px; margin: 0 auto; padding: 22px 30px 40px; }
+
+/* ---------- top bar ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 280px; }
+.brand-mark {
+  width: 44px; height: 44px; border-radius: 14px; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  box-shadow: 0 9px 20px rgba(18, 39, 29, .22);
+}
+.brand-mark svg { width: 100%; height: 100%; display: block; }
+.brand-title { font-size: 19px; font-weight: 760; letter-spacing: -.015em; line-height: 1.2; }
+.brand-kicker { font-size: 9.5px; letter-spacing: .18em; color: var(--muted); font-weight: 750; margin-top: 3px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  font-size: 11px; font-weight: 650; padding: 5px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink-2);
+}
+.pill-safe { background: #e9f2ec; color: #1b5d48; border-color: #cfe3d7; margin-left: 4px; }
+.pulse-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: 0 0 auto; background: #1a8a67; box-shadow: 0 0 0 3px rgba(26, 138, 103, .14); }
+.toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.select-shell { position: relative; }
+.select-shell select {
+  appearance: none; -webkit-appearance: none; height: 36px; border-radius: 11px;
+  padding: 0 30px 0 12px; border: 1px solid var(--line-strong); background: var(--surface);
+  color: var(--ink); font-size: 12.5px; font-weight: 650; cursor: pointer; outline: none;
+}
+.select-shell:after {
+  content: ''; position: absolute; right: 12px; top: 50%; width: 6px; height: 6px;
+  border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted);
+  transform: translateY(-70%) rotate(45deg); pointer-events: none;
+}
+.app-select-shell select { padding-left: 34px; }
+.filter-ic { position: absolute; left: 10px; top: 50%; width: 16px; height: 16px; display: block; transform: translateY(-50%); pointer-events: none; color: var(--accent); transition: color .15s ease; }
+.app-glyph { display: block; width: 16px; height: 16px; flex: 0 0 auto; overflow: visible; }
+.app-chip-ic {
+  width: 22px; height: 22px; border-radius: 7px; flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(22, 33, 27, .06);
+}
+.app-chip-ic .app-glyph { width: 15px; height: 15px; }
+.app-mini { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.app-mini .app-chip-ic { width: 17px; height: 17px; border-radius: 5px; }
+.app-mini .app-chip-ic .app-glyph { width: 11.5px; height: 11.5px; }
+.select-shell select:focus-visible, .btn:focus-visible, .seg button:focus-visible, .tab:focus-visible, .btn-link:focus-visible, .price-input:focus-visible, .field input:focus-visible, .field select:focus-visible, .search-box input:focus-visible {
+  outline: 2px solid rgba(14, 107, 85, .45); outline-offset: 2px;
+}
+.seg { display: flex; align-items: center; gap: 2px; height: 36px; padding: 3px; border-radius: 12px; background: #e8e4da; border: 1px solid #ddd7ca; }
+.seg button {
+  border: 0; background: transparent; height: 28px; padding: 0 10px; border-radius: 9px;
+  font-size: 12px; font-weight: 650; color: var(--muted); cursor: pointer; white-space: nowrap;
+  transition: background .14s ease, color .14s ease, box-shadow .14s ease;
+}
+.seg button:hover { color: var(--ink-2); }
+.seg button.active { background: var(--surface); color: var(--ink); box-shadow: 0 2px 7px rgba(27, 39, 31, .12); }
+.btn {
+  appearance: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 36px; padding: 0 13px; border-radius: 11px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 650;
+  text-decoration: none; cursor: pointer; white-space: nowrap;
+  transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(25, 37, 30, .09); }
+.btn:disabled { opacity: .55; cursor: wait; transform: none; box-shadow: none; }
+.btn-dark { background: var(--ink); border-color: var(--ink); color: #f8f5ec; }
+.btn-dark:hover { background: #24372c; }
+.btn-ghost { background: rgba(255, 253, 248, .78); }
+.btn svg { width: 14px; height: 14px; display: block; }
+.btn.spinning svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- tabs ---------- */
+.tabs { display: flex; gap: 28px; margin-top: 19px; border-bottom: 1px solid var(--line-strong); overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  appearance: none; background: none; border: 0; position: relative; cursor: pointer;
+  padding: 11px 2px 12px; font-size: 13.5px; font-weight: 650; color: var(--muted); white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.tab-ic { width: 15px; height: 15px; display: block; flex: 0 0 auto; opacity: .7; }
+.tab:hover { color: var(--ink-2); }
+.tab.active { color: var(--ink); }
+.tab.active .tab-ic { opacity: 1; }
+.tab.active:after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: 2px; background: var(--accent); }
+.view { margin-top: 22px; }
+
+/* ---------- common ---------- */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink-2); font-size: 10.5px; font-weight: 700; line-height: 1.45;
+}
+.badge.ok { background: #e7f3ec; border-color: #cfe5d8; color: #17624c; }
+.badge.warn { background: #fbf0de; border-color: #efd9b5; color: #916014; }
+.badge.err { background: #fae7e2; border-color: #edc7be; color: #9c3e32; }
+.badge.info { background: #e9ecfd; border-color: #d5daf8; color: #3c4cc0; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 19px 21px; box-shadow: var(--shadow); min-width: 0; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 13px; }
+.card-title { font-size: 15.5px; font-weight: 720; letter-spacing: -.01em; line-height: 1.3; }
+.card-desc { font-size: 11.5px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+.grid-2 { display: grid; grid-template-columns: 1.65fr 1fr; gap: 16px; margin-top: 16px; }
+.app-chip { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; white-space: nowrap; color: var(--ink); }
+.app-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.btn-link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 700; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.btn-link:hover { text-decoration: underline; }
+.empty-state { padding: 32px 18px; text-align: center; color: var(--muted); font-size: 13px; }
+.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.strong { font-weight: 750; }
+.muted { color: var(--muted); }
+.mono { font-family: var(--mono); font-size: 11.5px; }
+
+/* ---------- overview hero ---------- */
+.hero-grid { display: grid; grid-template-columns: 1.5fr .85fr .85fr; gap: 16px; }
+.hero-card {
+  position: relative; overflow: hidden; min-height: 252px; padding: 22px 26px 19px;
+  display: flex; flex-direction: column; border-radius: 24px; color: #f6faf6;
+  background: radial-gradient(125% 130% at 100% 0%, #1c5b46 0%, #123a2b 46%, #142a21 100%);
+  box-shadow: 0 18px 42px rgba(16, 37, 28, .22);
+}
+.hero-card:before {
+  content: ''; position: absolute; right: -96px; top: -110px; width: 248px; height: 248px; border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, .12);
+  box-shadow: 0 0 0 28px rgba(255, 255, 255, .035), 0 0 0 64px rgba(255, 255, 255, .024);
+  pointer-events: none;
+}
+.hero-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; position: relative; z-index: 1; }
+.hero-eyebrow { font-size: 12px; letter-spacing: .08em; font-weight: 650; color: rgba(238, 247, 241, .72); }
+.hero-range { font-size: 10.5px; padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .14); color: rgba(247, 252, 248, .9); white-space: nowrap; }
+.hero-value { position: relative; z-index: 1; margin-top: 8px; font-size: clamp(42px, 4.25vw, 57px); font-weight: 790; line-height: 1.1; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.hero-exact { position: relative; z-index: 1; margin-top: 5px; font-size: 11.5px; color: rgba(235, 245, 238, .65); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hero-spark { position: relative; z-index: 1; flex: 1; min-height: 44px; height: 52px; margin: 12px -4px 0; }
+.hero-spark svg { display: block; width: 100%; height: 100%; }
+.hero-meta { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 15px; margin-top: 10px; font-size: 11px; color: rgba(239, 247, 241, .82); }
+.hm-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.hm-item .app-chip-ic { width: 18px; height: 18px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); }
+.hm-item .app-chip-ic .app-glyph { width: 12px; height: 12px; }
+.hm-right { margin-left: auto; color: rgba(239, 247, 241, .58); }
+.kpi-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.kpi-card {
+  flex: 1; min-height: 0; min-width: 0; padding: 15px 17px 13px; border-radius: 20px;
+  border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow);
+  display: flex; flex-direction: column; justify-content: center;
+}
+.kpi-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11.5px; font-weight: 650; letter-spacing: .03em; color: var(--muted); }
+.kpi-tag { padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font-size: 10.5px; font-weight: 650; white-space: nowrap; }
+.kpi-value { margin-top: 5px; font-size: 28px; line-height: 1.2; font-weight: 770; letter-spacing: -.025em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kpi-value .unit { margin-left: 4px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.kpi-sub { margin-top: 4px; font-size: 11px; line-height: 1.5; color: var(--muted); }
+.kpi-sub b { color: var(--ink-2); font-weight: 650; }
+
+/* ---------- trend chart ---------- */
+.legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px 12px; font-size: 11px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.chart-wrap { position: relative; min-height: 228px; }
+.chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart-svg text { font-family: inherit; fill: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.day-hit { fill: transparent; cursor: crosshair; }
+.day-col:hover .day-hit { fill: rgba(18, 40, 30, .045); }
+.chart-tip {
+  position: fixed; z-index: 60; top: 0; left: 0; width: max-content; max-width: 240px;
+  padding: 10px 12px; border-radius: 12px; background: rgba(20, 33, 26, .96); color: #f7faf7;
+  box-shadow: 0 12px 32px rgba(9, 21, 15, .3); pointer-events: none;
+  opacity: 0; transform: translateY(4px); transition: opacity .1s ease, transform .1s ease;
+  font-size: 11.5px; line-height: 1.5;
+}
+.chart-tip.show { opacity: 1; transform: translateY(0); }
+.tip-date { font-size: 11px; color: rgba(235, 245, 238, .68); margin-bottom: 2px; }
+.tip-total { font-size: 16px; font-weight: 750; font-variant-numeric: tabular-nums; margin-bottom: 5px; }
+.tip-total span { font-size: 10.5px; font-weight: 500; color: rgba(235, 245, 238, .58); margin-left: 4px; }
+.tip-row { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.tip-row .tip-val { margin-left: auto; padding-left: 16px; font-weight: 650; }
+.tip-foot { margin-top: 5px; padding-top: 5px; border-top: 1px solid rgba(255, 255, 255, .12); font-size: 10.5px; color: rgba(235, 245, 238, .6); }
+
+/* ---------- app bars / structure ---------- */
+.app-bars { display: flex; flex-direction: column; gap: 14px; }
+.app-bar-head { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.app-bar-head .badge { padding: 2px 6px; font-size: 10px; }
+.app-bar-total { margin-left: auto; font-size: 13.5px; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.progress { height: 7px; margin-top: 8px; border-radius: 999px; background: #eeebe2; overflow: hidden; }
+.progress > span { display: block; height: 100%; min-width: 0; border-radius: 999px; }
+.app-bar-sub { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; margin-top: 6px; font-size: 10.8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.scan-note { margin-top: 15px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 11px; line-height: 1.55; color: var(--muted); display: flex; gap: 8px; align-items: flex-start; }
+.scan-note .pulse-dot { margin-top: 5px; }
+.struct-bar { display: flex; gap: 2px; height: 18px; border-radius: 7px; background: #eeebe2; overflow: hidden; }
+.struct-bar span { display: block; height: 100%; min-width: 2px; }
+.struct-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 9px 11px; margin-top: 14px; }
+.struct-item { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 12px; border: 1px solid #efeae0; background: var(--surface-2); min-width: 0; }
+.struct-swatch { width: 8px; height: 28px; margin-top: 1px; border-radius: 4px; flex: 0 0 auto; }
+.struct-item .name { font-size: 10.8px; line-height: 1.3; color: var(--muted); }
+.struct-item .val { margin-top: 1px; font-size: 13px; font-weight: 720; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.struct-item .sub { margin-top: 1px; font-size: 10px; line-height: 1.35; color: var(--muted); }
+.struct-note { margin-top: 13px; padding-top: 11px; border-top: 1px dashed var(--line); font-size: 11px; line-height: 1.6; color: var(--muted); }
+
+/* ---------- compact model table ---------- */
+.compact-table { width: 100%; border-collapse: collapse; }
+.compact-table th { padding: 0 0 8px; text-align: left; font-size: 10.5px; letter-spacing: .05em; font-weight: 700; color: var(--muted); border-bottom: 1px solid var(--line); }
+.compact-table th.num { text-align: right; }
+.compact-table td { padding: 10px 0; border-bottom: 1px solid #efebe2; vertical-align: middle; }
+.compact-table tr:last-child td { border-bottom: 0; padding-bottom: 2px; }
+.compact-table .rank { width: 28px; font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.model-name { font-weight: 680; font-size: 12.8px; line-height: 1.35; overflow-wrap: anywhere; }
+.model-apps { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-top: 3px; font-size: 10.5px; color: var(--muted); }
+.model-apps .app-mini { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+
+/* ---------- quality ---------- */
+.quality-card { margin-top: 16px; }
+.quality-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 13px; }
+.quality-item { padding: 13px 14px; border-radius: 14px; border: 1px solid #ece7dc; background: var(--surface-2); min-width: 0; }
+.quality-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.quality-detail { margin: 8px 0 6px; font-size: 11.5px; line-height: 1.55; color: var(--ink-2); }
+.quality-item ul { margin: 0; padding-left: 16px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.quality-item li + li { margin-top: 2px; }
+
+/* ---------- section head / models / tables ---------- */
+.section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 15px; }
+.section-head h2 { margin: 0; font-size: 23px; line-height: 1.2; font-weight: 780; letter-spacing: -.025em; }
+.section-head p { margin: 5px 0 0; font-size: 12px; color: var(--muted); max-width: 720px; line-height: 1.55; }
+.search-box { position: relative; min-width: 230px; }
+.search-box input {
+  width: 100%; height: 38px; border-radius: 12px; border: 1px solid var(--line-strong);
+  background: var(--surface); padding: 0 12px 0 34px; color: var(--ink); font-size: 12.5px; outline: none;
+}
+.search-box:before { content: ''; position: absolute; left: 13px; top: 11px; width: 10px; height: 10px; border: 1.7px solid var(--muted); border-radius: 50%; pointer-events: none; }
+.search-box:after { content: ''; position: absolute; left: 23px; top: 23px; width: 5px; height: 1.7px; background: var(--muted); transform: rotate(45deg); border-radius: 2px; pointer-events: none; }
+.stat-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 13px; }
+.stat-chip { display: inline-flex; align-items: baseline; gap: 6px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 253, 248, .72); font-size: 11px; color: var(--muted); }
+.stat-chip b { font-size: 13px; color: var(--ink); font-weight: 750; font-variant-numeric: tabular-nums; }
+.table-card { padding: 0; overflow: hidden; }
+.table-wrap { overflow-x: auto; }
+table.data-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+table.models-table { min-width: 1180px; }
+table.models-table td:first-child { min-width: 176px; }
+table.models-table .model-name { overflow-wrap: normal; word-break: keep-all; }
+table.sessions-table { min-width: 1080px; }
+table.data-table th { padding: 12px 16px; text-align: left; background: #fbf9f4; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .05em; white-space: nowrap; }
+table.data-table th.num { text-align: right; }
+table.data-table td { padding: 12px 16px; border-bottom: 1px solid #efebe2; vertical-align: middle; }
+table.data-table tr:last-child td { border-bottom: 0; }
+table.data-table tbody tr:hover td { background: #fcfaf5; }
+.share-cell { display: inline-flex; align-items: center; justify-content: flex-end; gap: 7px; }
+.share-track { width: 48px; height: 5px; border-radius: 999px; background: #ece9e0; overflow: hidden; }
+.share-track span { display: block; height: 100%; border-radius: 999px; background: var(--accent); min-width: 2px; }
+.split-bar { display: flex; width: 122px; height: 8px; gap: 1px; border-radius: 999px; overflow: hidden; background: #ece9e0; }
+.split-bar span { display: block; height: 100%; min-width: 1px; }
+.split-caption { margin-top: 4px; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.cost-known { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cost-partial { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: #8d5f17; }
+.cost-unpriced { color: #8d5f17; font-weight: 650; font-size: 11px; white-space: nowrap; }
+.cost-sub { display: block; margin-top: 2px; font-size: 10px; color: var(--muted); white-space: nowrap; font-weight: 400; }
+.free-tag { display: inline-flex; align-items: center; margin-left: 6px; padding: 1px 6px; border-radius: 999px; border: 1px solid #cfe3d8; background: #edf5f0; color: #1c5c47; font-size: 9.5px; font-weight: 750; letter-spacing: .04em; vertical-align: 1px; white-space: nowrap; }
+.free-policy-banner { display: flex; align-items: flex-start; gap: 12px; margin: 14px 0 0; padding: 12px 15px; border-radius: 15px; border: 1px solid #cfe3d8; background: linear-gradient(135deg, #eef6f1, #e8f1ec); color: #1d4d3c; }
+.free-policy-banner.off { border-color: #ddd6c8; background: linear-gradient(135deg, #f7f5ef, #f1eee6); color: #5d574c; }
+.free-policy-banner .fp-mark { flex: 0 0 auto; width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, .72); font-size: 10px; font-weight: 800; letter-spacing: .02em; }
+.free-policy-banner .fp-body { min-width: 0; flex: 1; }
+.free-policy-banner .fp-title { font-size: 12.5px; font-weight: 760; }
+.free-policy-banner .fp-text { margin-top: 3px; font-size: 11px; line-height: 1.6; opacity: .9; }
+.free-policy-banner .fp-stats { margin-top: 5px; font-size: 10.5px; font-variant-numeric: tabular-nums; opacity: .82; overflow-wrap: anywhere; }
+.free-policy-banner .btn-link { margin-left: auto; align-self: center; white-space: nowrap; }
+.toggle-row { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font-size: 12px; font-weight: 650; line-height: 1.55; color: var(--ink); cursor: pointer; }
+.toggle-row input { width: 17px; height: 17px; margin-top: 1px; accent-color: var(--accent); flex: 0 0 auto; }
+.toggle-row small { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 450; color: var(--muted); }
+
+/* ---------- apps view ---------- */
+.ecosystem-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(142px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.eco-item {
+  display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px 10px;
+  border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 253, 248, .78);
+  box-shadow: 0 2px 9px rgba(25, 37, 30, .03);
+}
+.eco-item.locked { background: #f9f7f2; }
+.eco-item.not-found { background: #f4f3ef; border-color: #e6e2d9; opacity: .66; }
+.eco-item.not-found .eco-icon { filter: grayscale(.55); }
+.eco-item.not-found .eco-meta b { color: #66716a; }
+.eco-icon {
+  width: 34px; height: 34px; border-radius: 11px; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: inset 0 0 0 1px rgba(22, 33, 27, .05);
+}
+.eco-icon .app-glyph { width: 20px; height: 20px; }
+.eco-meta { min-width: 0; }
+.eco-meta b { display: block; font-size: 11.5px; font-weight: 720; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eco-meta small { display: block; margin-top: 1px; font-size: 9.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.apps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.app-card {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; min-height: 390px;
+  padding: 20px 21px 17px; border-radius: 22px; border: 1px solid var(--line);
+  background: var(--surface); box-shadow: var(--shadow);
+}
+.app-card:before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 4px; background: var(--app-color); }
+.app-card-top { display: flex; align-items: center; gap: 11px; }
+.app-icon {
+  width: 44px; height: 44px; border-radius: 13px; display: flex; align-items: center; justify-content: center;
+  flex: 0 0 auto; box-shadow: inset 0 0 0 1px rgba(22, 33, 27, .06), 0 5px 12px rgba(25, 37, 30, .06);
+}
+.app-icon .app-glyph { width: 25px; height: 25px; }
+.app-card-locked .app-icon { opacity: .86; }
+.app-card-name { font-size: 16px; font-weight: 760; letter-spacing: -.015em; }
+.app-card-tag { margin-top: 2px; font-size: 10.5px; color: var(--muted); }
+.app-card-top .badge { margin-left: auto; align-self: flex-start; }
+.app-card-total { margin-top: 17px; font-size: 31px; line-height: 1.15; font-weight: 780; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.app-card-total span { display: block; margin-top: 3px; font-size: 10.5px; font-weight: 500; letter-spacing: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.app-card .progress { margin-top: 11px; }
+.app-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 14px; padding: 11px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.app-stat-grid div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.app-stat-grid span { font-size: 10px; color: var(--muted); }
+.app-stat-grid b { font-size: 13.5px; font-weight: 750; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.app-source { margin-top: 12px; font-size: 10.5px; color: var(--muted); }
+.app-source span { display: block; margin-bottom: 3px; }
+.app-source code { display: block; font-family: var(--mono); font-size: 10.5px; line-height: 1.45; color: var(--ink-2); background: var(--surface-2); border: 1px solid #ede8de; border-radius: 8px; padding: 5px 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-detail { margin: 10px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--ink-2); }
+.app-notes { margin: 7px 0 0; padding-left: 16px; font-size: 10.8px; line-height: 1.6; color: var(--muted); }
+.app-notes li + li { margin-top: 2px; }
+.app-card-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 13px; }
+.app-card-locked { background: linear-gradient(180deg, #fbfaf7, #f7f5ef); }
+.app-foot-note { margin-left: auto; font-size: 10.5px; color: var(--muted); }
+.app-card-foot .btn-link { margin-left: auto; }
+
+/* ---------- explainer / integrity ---------- */
+.explain-card { margin-top: 16px; }
+.explain-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+.formula-box { padding: 15px 17px; border-radius: 15px; background: linear-gradient(135deg, #123a2b, #1d5a46); color: #f4faf6; }
+.formula-label { font-size: 10.5px; letter-spacing: .08em; font-weight: 650; color: rgba(240, 249, 243, .68); }
+.formula-main { margin-top: 6px; font-size: 18px; line-height: 1.55; font-weight: 760; letter-spacing: -.01em; }
+.formula-main b { color: #f3c27a; font-weight: 760; }
+.formula-sub { margin-top: 5px; font-size: 11.5px; line-height: 1.6; color: rgba(240, 249, 243, .76); }
+.explain-list { margin: 12px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.65; color: var(--ink-2); }
+.explain-list li + li { margin-top: 4px; }
+.relation-legend { display: flex; gap: 12px; font-size: 10.5px; color: var(--muted); margin-top: 10px; }
+.relation-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.relation-swatch { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+.relation-list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.relation-row { padding: 9px 11px; border: 1px solid #ece7dc; border-radius: 12px; background: var(--surface-2); font-size: 11.5px; min-width: 0; }
+.relation-name { font-weight: 700; font-size: 12px; overflow-wrap: anywhere; }
+.relation-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.relation-meta b { color: var(--ink); }
+.relation-bars { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.relation-bar { display: flex; align-items: center; gap: 6px; }
+.relation-track { flex: 1; height: 5px; border-radius: 999px; background: #e9e5db; overflow: hidden; }
+.relation-track span { display: block; height: 100%; border-radius: 999px; }
+.relation-token { background: #6fae9b; }
+.relation-cost { background: #e29a3e; }
+.integrity-card { margin-top: 16px; padding: 15px 19px 14px; }
+.integrity-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.integrity-checks { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 9px; }
+.integrity-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; border: 1px solid #d5e5da; background: #edf5f0; color: #1c5c47; font-size: 10.5px; font-weight: 650; white-space: nowrap; }
+.integrity-chip.bad { border-color: #edc7be; background: #fae7e2; color: #9c3e32; }
+.integrity-chip .ic-detail { color: var(--muted); font-weight: 500; }
+.integrity-sources { display: flex; flex-wrap: wrap; gap: 6px 8px; margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--line); }
+.source-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); font-size: 10.5px; color: var(--ink-2); cursor: help; }
+.source-pill .app-chip-ic { width: 18px; height: 18px; border-radius: 5px; }
+.source-pill .app-chip-ic .app-glyph { width: 11.5px; height: 11.5px; }
+.source-pill .sp-name { font-weight: 650; }
+.source-pill .sp-state { color: var(--muted); }
+.source-pill.locked .sp-state { color: #8d5f17; }
+.source-pill.ok .sp-state { color: #17624c; }
+.source-pill.bad .sp-state { color: #9c3e32; }
+
+/* ---------- widget dashboard ---------- */
+.widget-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.widget-head h2 { margin: 0; font-size: 17px; font-weight: 760; letter-spacing: -.015em; }
+.widget-head p { margin: 2px 0 0; font-size: 10.5px; color: var(--muted); }
+.widget-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+.widget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); grid-auto-flow: dense; gap: 10px; }
+.w-card { background: var(--surface); border: 1px solid var(--line); border-radius: 15px; padding: 11px 13px 10px; box-shadow: 0 3px 12px rgba(25, 37, 30, .045); min-width: 0; }
+.w-hero { grid-column: span 2; color: #f5faf6; border-color: #153d2e; background: radial-gradient(120% 130% at 100% 0%, #1c5b46 0%, #123a2b 48%, #142a21 100%); }
+.w-wide { grid-column: span 2; }
+.w-label { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 650; letter-spacing: .02em; color: var(--muted); }
+.w-hero .w-label { color: rgba(240, 248, 242, .72); }
+.w-tag { padding: 2px 6px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); font-size: 9.5px; font-weight: 650; white-space: nowrap; }
+.w-hero .w-tag { border-color: rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .1); color: rgba(246, 252, 248, .9); }
+.w-value { margin-top: 4px; font-size: 23px; line-height: 1.2; font-weight: 780; letter-spacing: -.025em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.w-value small { margin-left: 4px; font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
+.w-hero .w-value { font-size: 29px; }
+.w-sub { margin-top: 4px; font-size: 10.5px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.w-hero .w-sub { color: rgba(240, 248, 242, .68); }
+.w-spark { height: 34px; margin: 8px -2px 0; }
+.w-spark svg { display: block; width: 100%; height: 100%; }
+.w-progress { display: flex; height: 6px; margin-top: 7px; border-radius: 999px; background: #ece8df; overflow: hidden; }
+.w-progress span { display: block; height: 100%; }
+.w-rows { margin-top: 6px; }
+.w-row { display: flex; align-items: center; gap: 7px; padding: 5px 0; border-top: 1px dashed #ece7dc; font-size: 11.5px; min-width: 0; }
+.w-row .app-chip-ic { width: 22px; height: 22px; border-radius: 7px; }
+.w-row .app-chip-ic .app-glyph { width: 14px; height: 14px; }
+.w-row:first-child { border-top: 0; }
+.w-row-name { flex: 1; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
+.w-row-val { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; white-space: nowrap; }
+.w-row-val small { display: block; font-size: 9.8px; font-weight: 500; color: var(--muted); }
+.w-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 5px 10px; margin-top: 6px; }
+.w-src { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 10.8px; line-height: 1.5; }
+.w-src .app-chip-ic { width: 20px; height: 20px; border-radius: 6px; }
+.w-src .app-chip-ic .app-glyph { width: 13px; height: 13px; }
+.w-src-name { font-weight: 650; white-space: nowrap; }
+.w-src-meta { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-src.locked .w-src-meta { color: #8d5f17; }
+.w-src.bad .w-src-meta { color: #9c3e32; }
+.w-tip { margin-top: 5px; font-size: 12px; font-weight: 650; line-height: 1.55; color: var(--ink); }
+.widget-foot { margin-top: 9px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 10px; color: var(--muted); }
+body.widget-mode { background: #edf2ec; }
+body.widget-mode .shell { max-width: none; padding: 10px 12px 14px; }
+body.widget-mode .brand-mark { width: 34px; height: 34px; border-radius: 10px; }
+body.widget-mode .brand-mark svg { width: 34px; height: 34px; }
+body.widget-mode .brand-title { font-size: 15px; }
+body.widget-mode .brand-kicker, body.widget-mode .pill-safe, body.widget-mode .topbar, body.widget-mode .toolbar, body.widget-mode .tabs, body.widget-mode .footer { display: none; }
+body.widget-mode .widget-head h2 { font-size: 15px; }
+body.widget-mode .view { margin-top: 0; }
+body.widget-mode .toast { bottom: 12px; }
+.app-cost { font-size: 11px; color: var(--muted); }
+.safety-card { margin-top: 16px; }
+.safety-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.safety-item { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid #ede8de; font-size: 11.5px; line-height: 1.55; color: var(--ink-2); }
+.safety-item .check { width: 17px; height: 17px; margin-top: 1px; border-radius: 50%; background: #e3f0ea; color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; flex: 0 0 auto; }
+
+/* ---------- sessions ---------- */
+.load-more-wrap { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 15px; font-size: 11.5px; color: var(--muted); }
+.session-id { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.model-more { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 10px; color: var(--muted); margin-left: 4px; white-space: nowrap; }
+
+/* ---------- settings ---------- */
+.settings-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 16px; margin-bottom: 16px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; font-weight: 650; color: var(--ink-2); }
+.field select, .field input {
+  width: 100%; height: 38px; border-radius: 11px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--ink); padding: 0 11px; font-size: 13px; outline: none;
+}
+.form-hint { margin: 11px 0 0; font-size: 11px; color: var(--muted); line-height: 1.55; }
+.check-list { list-style: none; margin: 13px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.check-list li { display: flex; align-items: flex-start; gap: 8px; font-size: 11.5px; line-height: 1.55; color: var(--ink-2); }
+.check-list .check { width: 17px; height: 17px; margin-top: 1px; border-radius: 50%; background: #e3f0ea; color: var(--accent); display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; flex: 0 0 auto; }
+.price-card { padding: 19px 0 0; overflow: hidden; }
+.price-card .card-head { padding: 0 21px; }
+.price-card > .form-hint { padding: 0 21px 16px; }
+.price-table { width: 100%; min-width: 920px; border-collapse: collapse; font-size: 12px; }
+.price-table th { padding: 10px 12px; background: #fbf9f4; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .03em; white-space: nowrap; }
+.price-table th.num { text-align: right; }
+.price-table td { padding: 9px 12px; border-bottom: 1px solid #efebe2; vertical-align: middle; }
+.price-table tr:last-child td { border-bottom: 0; }
+.price-table td:first-child { min-width: 210px; padding-left: 21px; }
+.price-input {
+  width: 82px; height: 31px; border-radius: 8px; border: 1px solid var(--line-strong);
+  background: var(--surface); padding: 0 7px; text-align: right; font-size: 12px; color: var(--ink);
+  font-variant-numeric: tabular-nums; outline: none;
+}
+.price-table td:last-child { padding-right: 21px; }
+
+/* ---------- footer / toast / busy ---------- */
+.footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.6; }
+.toast {
+  position: fixed; left: 50%; bottom: 24px; z-index: 90; transform: translate(-50%, 14px);
+  max-width: min(520px, calc(100vw - 32px)); padding: 10px 15px; border-radius: 12px;
+  background: rgba(21, 35, 27, .96); color: #f6faf6; font-size: 12px; font-weight: 600;
+  box-shadow: 0 14px 36px rgba(10, 24, 17, .28); opacity: 0; pointer-events: none;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast.error { background: #7d2f26; }
+.busy { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(22, 33, 27, .24); backdrop-filter: blur(3px); }
+.busy-box { display: inline-flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 14px; background: rgba(255, 253, 248, .97); border: 1px solid var(--line); box-shadow: 0 16px 40px rgba(18, 33, 25, .18); font-size: 12.5px; font-weight: 650; color: var(--ink); }
+.spinner { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #d9d5ca; border-top-color: var(--accent); animation: spin .8s linear infinite; flex: 0 0 auto; }
+.fatal-card { max-width: 620px; margin: 48px auto; text-align: center; padding: 32px 26px; }
+.fatal-card h3 { margin: 0 0 8px; font-size: 18px; }
+.fatal-card p { margin: 0 0 16px; color: var(--muted); font-size: 12.5px; line-height: 1.6; overflow-wrap: anywhere; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 1180px) {
+  .hero-grid { grid-template-columns: 1.35fr 1fr; }
+  .hero-card { grid-row: span 2; min-height: 282px; }
+  .kpi-stack { display: grid; grid-template-columns: 1fr 1fr; }
+  .kpi-card { min-height: 126px; }
+  .apps-grid { grid-template-columns: 1fr 1fr; }
+  .quality-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 900px) {
+  .shell { padding: 18px 18px 32px; }
+  .grid-2 { grid-template-columns: 1fr; }
+  .settings-grid { grid-template-columns: 1fr; }
+  .explain-grid { grid-template-columns: 1fr; }
+  .ecosystem-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pill-safe { margin-left: 0; }
+  .brand { flex-wrap: wrap; }
+}
+@media (max-width: 680px) {
+  .shell { padding: 15px 13px 28px; }
+  .topbar { align-items: flex-start; }
+  .toolbar { justify-content: flex-start; width: 100%; }
+  .toolbar .btn { padding: 0 10px; }
+  .seg { order: 3; width: 100%; overflow-x: auto; }
+  .seg button { flex: 1; }
+  .tabs { gap: 22px; margin-top: 14px; }
+  .hero-grid { grid-template-columns: 1fr; }
+  .hero-card { grid-row: auto; min-height: 240px; padding: 19px 19px 17px; }
+  .kpi-stack { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi-card { padding: 13px 13px 11px; min-height: 112px; }
+  .kpi-value { font-size: 23px; }
+  .kpi-label { font-size: 10.5px; }
+  .kpi-sub { font-size: 10px; }
+  .apps-grid { grid-template-columns: 1fr; }
+  .ecosystem-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-card { min-height: auto; }
+  .card { padding: 16px 15px; border-radius: 17px; }
+  .price-card { padding: 16px 0 0; }
+  .price-card .card-head { padding: 0 15px; }
+  .price-card > .form-hint { padding: 0 15px 14px; }
+  .section-head h2 { font-size: 21px; }
+  .search-box { width: 100%; }
+  .form-grid { grid-template-columns: 1fr; }
+  .hero-meta .hm-right { margin-left: 0; width: 100%; }
+  .app-stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .quality-grid { grid-template-columns: 1fr; }
+  .w-hero, .w-wide { grid-column: span 2; }
+}
+@media (max-width: 420px) {
+  .widget-grid { grid-template-columns: 1fr 1fr; }
+  .w-hero, .w-wide { grid-column: span 2; }
+  .w-value { font-size: 20px; }
+  .w-hero .w-value { font-size: 25px; }
+}
+.billing-banner {
+  display: flex; align-items: flex-start; gap: 12px; margin: 14px 0 16px;
+  padding: 12px 15px; border-radius: 15px; border: 1px solid #dfd2ae;
+  background: linear-gradient(135deg, #fbf5e5, #f7f1df); color: #5b4a24;
+}
+.billing-banner .bb-mark {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 9px; display: flex;
+  align-items: center; justify-content: center; font-size: 11px; font-weight: 800;
+  background: #e8d9ac; color: #5b4a24; letter-spacing: -.02em;
+}
+.billing-banner .bb-title { font-size: 12.5px; font-weight: 760; line-height: 1.35; }
+.billing-banner .bb-text { margin-top: 2px; font-size: 11.5px; line-height: 1.55; color: #76643a; }
+.billing-banner .bb-text b { color: #5b4a24; }
+.billing-banner .bb-anchor { margin-top: 4px; padding-top: 4px; border-top: 1px dashed rgba(118,100,58,.28); font-size: 11px; line-height: 1.55; color: #6c5a30; }
+.billing-banner .bb-anchor b { color: #4f3e18; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="tiBrandBg" x1="6" y1="2" x2="43" y2="47" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1E6049"/><stop offset="1" stop-color="#0C2F24"/>
+    </linearGradient>
+    <symbol id="ti-brand" viewBox="0 0 48 48">
+      <rect width="48" height="48" rx="14" fill="url(#tiBrandBg)"/>
+      <rect x="11" y="26" width="6.5" height="13" rx="2" fill="#74CEB0"/>
+      <rect x="20.75" y="19" width="6.5" height="20" rx="2" fill="#B7EEDC"/>
+      <rect x="30.5" y="11" width="6.5" height="28" rx="2" fill="#F7F1DF"/>
+      <path d="M13 8.6l1.35 3.55 3.55 1.35-3.55 1.35L13 18.4l-1.35-3.55L8.1 13.5l3.55-1.35z" fill="#F2C173"/>
+    </symbol>
+    <symbol id="ti-app-opencode" viewBox="0 0 24 24">
+      <rect x="2.8" y="4" width="18.4" height="16" rx="4.2" fill="currentColor" opacity=".12"/>
+      <rect x="2.8" y="4" width="18.4" height="16" rx="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M6.6 7.3h.01M9.4 7.3h.01" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+      <path d="M7.4 11.2L10.3 13.6L7.4 16M12.7 16h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ti-app-codex" viewBox="0 0 24 24">
+      <path d="M12 2.6l8.1 4.7v9.4L12 21.4l-8.1-4.7V7.3z" fill="currentColor" opacity=".12"/>
+      <path d="M12 2.6l8.1 4.7v9.4L12 21.4l-8.1-4.7V7.3z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M12 7.2v9.6M7.8 9.6l8.4 4.8M16.2 9.6l-8.4 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="12" cy="12" r="1.25" fill="currentColor"/>
+    </symbol>
+    <symbol id="ti-app-workbuddy" viewBox="0 0 24 24">
+      <rect x="3" y="6.4" width="18" height="13.8" rx="5" fill="currentColor" opacity=".12"/>
+      <rect x="3" y="6.4" width="18" height="13.8" rx="5" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M12 3.4v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="12" cy="2.8" r="1.2" fill="currentColor"/>
+      <circle cx="8.4" cy="12.2" r="1.25" fill="currentColor"/>
+      <circle cx="15.6" cy="12.2" r="1.25" fill="currentColor"/>
+      <path d="M8.9 16c.85.75 1.9 1.12 3.1 1.12S14.25 16.75 15.1 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="ti-app-cherrystudio" viewBox="0 0 24 24">
+      <path d="M12.4 8.1c.1-2.6 1.5-4.4 4.2-4.9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M12.4 8.1c-2-.9-4-.4-5.2 1 1.8.8 3.8.3 5.2-1z" fill="currentColor" opacity=".7"/>
+      <path d="M12.4 8.1L8.2 11.2M12.4 8.1l3.4 2.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <circle cx="8.2" cy="15.3" r="4.2" fill="currentColor" opacity=".14"/>
+      <circle cx="8.2" cy="15.3" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <circle cx="15.8" cy="15.3" r="4.2" fill="currentColor" opacity=".14"/>
+      <circle cx="15.8" cy="15.3" r="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+    </symbol>
+    <symbol id="ti-app-traework" viewBox="0 0 24 24">
+      <path d="M12 2.8l8 4.2v9.6l-8 4.6-8-4.6V7z" fill="currentColor" opacity=".12"/>
+      <path d="M12 2.8l8 4.2v9.6l-8 4.6-8-4.6V7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M8 9.5l4 2.2 4-2.2M12 11.7v4.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M12 7.3l4 2.2v4.6l-4 2.3-4-2.3V9.5z" fill="currentColor" opacity=".28"/>
+    </symbol>
+    <symbol id="ti-app-claudecode" viewBox="0 0 24 24">
+      <rect x="2.8" y="5" width="18.4" height="14.8" rx="4.2" fill="currentColor" opacity=".12"/>
+      <rect x="2.8" y="5" width="18.4" height="14.8" rx="4.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <path d="M6.8 10.1l2.7 2.5-2.7 2.5M11.9 15.1h5.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M16.7 2.6l.65 1.75 1.75.65-1.75.65-.65 1.75-.65-1.75-1.75-.65 1.75-.65z" fill="currentColor"/>
+    </symbol>
+    <symbol id="ti-app-cline" viewBox="0 0 24 24">
+      <path d="M5.2 4.2h13.6a2.8 2.8 0 0 1 2.8 2.8v8.4a2.8 2.8 0 0 1-2.8 2.8H12l-4.3 3v-3H5.2a2.8 2.8 0 0 1-2.8-2.8V7a2.8 2.8 0 0 1 2.8-2.8z" fill="currentColor" opacity=".12"/>
+      <path d="M5.2 4.2h13.6a2.8 2.8 0 0 1 2.8 2.8v8.4a2.8 2.8 0 0 1-2.8 2.8H12l-4.3 3v-3H5.2a2.8 2.8 0 0 1-2.8-2.8V7a2.8 2.8 0 0 1 2.8-2.8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      <path d="M7.2 8.6h7.4M7.2 12h4.8M7.2 15.3h6.2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+      <path d="M15.8 10.4l1.4 1.4 2.4-2.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ti-app-unknown" viewBox="0 0 24 24">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" opacity=".55"/>
+      <rect x="13.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" opacity=".3"/>
+      <rect x="3.5" y="13.5" width="7" height="7" rx="2" fill="currentColor" opacity=".3"/>
+      <rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="currentColor" opacity=".55"/>
+    </symbol>
+    <symbol id="ti-app-all" viewBox="0 0 24 24">
+      <path d="M12 3.4l8.4 4.4-8.4 4.4-8.4-4.4z" fill="currentColor" opacity=".22"/>
+      <path d="M4 11.8L12 16l8-4.2M4 16L12 20.2l8-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="ti-nav-overview" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="7" height="8" rx="2"/><rect x="14" y="3" width="7" height="5" rx="2"/>
+      <rect x="14" y="12" width="7" height="9" rx="2"/><rect x="3" y="15" width="7" height="6" rx="2"/>
+    </symbol>
+    <symbol id="ti-nav-models" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3.5l8 4.2-8 4.2-8-4.2z"/><path d="M4.5 11.7L12 15.6l7.5-3.9M4.5 15.7L12 19.6l7.5-3.9"/>
+    </symbol>
+    <symbol id="ti-nav-apps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/>
+      <rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>
+    </symbol>
+    <symbol id="ti-nav-sessions" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V15A2 2 0 0 1 4 13.2z"/>
+      <path d="M8 7.5h8M8 11h5"/>
+    </symbol>
+    <symbol id="ti-nav-widget" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 9.5h18M9.5 9.5V21"/>
+    </symbol>
+    <symbol id="ti-nav-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h7M15 18h5"/>
+      <circle cx="16" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="13" cy="18" r="2"/>
+    </symbol>
+    <symbol id="ti-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3.5v11M7.5 10.5L12 15l4.5-4.5M4.5 19.5h15"/>
+    </symbol>
+  </defs>
+</svg>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48" aria-hidden="true"><use href="#ti-brand"></use></svg>
+      </div>
+      <div>
+        <div class="brand-title">Token 计费管理器</div>
+        <div class="brand-kicker">LOCAL USAGE LEDGER</div>
+      </div>
+      <span class="pill pill-safe"><span class="pulse-dot"></span>本地只读 · 零外联</span>
+    </div>
+    <div class="toolbar">
+      <div class="select-shell app-select-shell">
+        <svg class="filter-ic" id="appFilterIcon" viewBox="0 0 24 24" aria-hidden="true"><use id="appFilterIconUse" href="#ti-app-all"></use></svg>
+        <select id="appFilter" aria-label="应用筛选">
+          <option value="all">全部应用</option>
+          <option value="opencode">OpenCode</option>
+          <option value="codex">Codex</option>
+          <option value="workbuddy">WorkBuddy</option>
+          <option value="cherrystudio">Cherry Studio</option>
+          <option value="traework">TraeWork CN</option>
+          <option value="claudecode">Claude Code</option>
+          <option value="cline">Cline / Roo / Kilo</option>
+        </select>
+      </div>
+      <div class="seg" id="rangeSeg" role="tablist" aria-label="时间范围">
+        <button type="button" data-range="all" class="active">全部</button>
+        <button type="button" data-range="90d">90 天</button>
+        <button type="button" data-range="30d">30 天</button>
+        <button type="button" data-range="7d">7 天</button>
+        <button type="button" data-range="today">今天</button>
+      </div>
+      <button class="btn btn-ghost" id="refreshBtn" type="button" title="只读重新扫描本地日志（不读取加密数据库）">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M6.1 8.2A7 7 0 0 1 18.7 7L20 12"/><path d="M17.9 15.8A7 7 0 0 1 5.3 17L4 12"/></svg>
+        <span id="refreshLabel">刷新数据</span>
+      </button>
+      <a class="btn btn-dark" id="exportCsv" href="#" download><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ti-download"></use></svg><span>导出 CSV</span></a>
+      <a class="btn btn-ghost" id="exportJson" href="#" download><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#ti-download"></use></svg><span>JSON</span></a>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="页面视图">
+    <button class="tab active" type="button" data-tab="overview"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ti-nav-overview"></use></svg><span>总览</span></button>
+    <button class="tab" type="button" data-tab="models"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ti-nav-models"></use></svg><span>模型</span></button>
+    <button class="tab" type="button" data-tab="apps"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ti-nav-apps"></use></svg><span>应用</span></button>
+    <button class="tab" type="button" data-tab="sessions"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ti-nav-sessions"></use></svg><span>会话</span></button>
+    <button class="tab" type="button" data-tab="widget"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ti-nav-widget"></use></svg><span>小组件</span></button>
+    <button class="tab" type="button" data-tab="settings"><svg class="tab-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#ti-nav-settings"></use></svg><span>设置</span></button>
+  </nav>
+
+  <main>
+    <section id="view-overview" class="view"></section>
+    <section id="view-models" class="view is-hidden"></section>
+    <section id="view-apps" class="view is-hidden"></section>
+    <section id="view-sessions" class="view is-hidden"></section>
+    <section id="view-widget" class="view is-hidden"></section>
+    <section id="view-settings" class="view is-hidden"></section>
+  </main>
+
+  <footer class="footer">
+    <span>Token Ledger · 只读取本机日志 · 不调用任何厂商接口</span>
+    <span id="footerScan">准备就绪</span>
+  </footer>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="chartTip" class="chart-tip" aria-hidden="true"></div>
+<div id="busy" class="busy is-hidden"><div class="busy-box"><span class="spinner"></span><span id="busyText">正在读取本地统计…</span></div></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const APP_ORDER = ['opencode', 'codex', 'workbuddy', 'cherrystudio', 'traework', 'claudecode', 'cline'];
+  const APP_FALLBACK = {
+    opencode: { name: 'OpenCode', color: '#0F8A76', soft: '#E1F2EE' },
+    codex: { name: 'Codex', color: '#4D5DF0', soft: '#E8EAFE' },
+    workbuddy: { name: 'WorkBuddy', color: '#DF7A42', soft: '#FBECE3' },
+    cherrystudio: { name: 'Cherry Studio', color: '#D34E6A', soft: '#FBE6EB' },
+    traework: { name: 'TraeWork CN', color: '#7058D8', soft: '#ECE8FB' },
+    claudecode: { name: 'Claude Code', color: '#B85C38', soft: '#F8EAE2' },
+    cline: { name: 'Cline / Roo / Kilo', color: '#2E7CD6', soft: '#E4EFFC' }
+  };
+  const APP_SYMBOLS = {
+    opencode: 'ti-app-opencode',
+    codex: 'ti-app-codex',
+    workbuddy: 'ti-app-workbuddy',
+    cherrystudio: 'ti-app-cherrystudio',
+    traework: 'ti-app-traework',
+    claudecode: 'ti-app-claudecode',
+    cline: 'ti-app-cline'
+  };
+  const TAB_ORDER = ['overview', 'models', 'apps', 'sessions', 'widget', 'settings'];
+  const RANGE_LABELS = { all: '全部', '90d': '90 天', '30d': '30 天', '7d': '7 天', today: '今天' };
+  const COST_STATUS = {
+    recorded: ['ok', '已记录'],
+    estimated: ['info', '已估算'],
+    mixed: ['info', '记录 + 估算'],
+    partial: ['warn', '部分未定价'],
+    unpriced: ['warn', '未定价']
+  };
+  const MEASUREMENT_LABEL = { exact: '逐条精确', aggregate: '应用汇总', mixed: '混合口径', unavailable: '安全未读取' };
+
+  const state = {
+    meta: null,
+    overview: null,
+    sessions: null,
+    tab: 'overview',
+    range: 'all',
+    app: 'all',
+    sessionLimit: 100,
+    modelQuery: '',
+    autoRefresh: 0,
+    autoTimer: null,
+    booted: false
+  };
+
+  /* ------------------------------------------------------------ utilities */
+  function $(id) { return document.getElementById(id); }
+  function esc(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+  function clamp(n, lo, hi) { n = Number(n) || 0; return Math.max(lo, Math.min(hi, n)); }
+  function fmtInt(n) {
+    n = Number(n) || 0;
+    try { return Math.round(n).toLocaleString('zh-CN'); } catch (e) { return String(Math.round(n)); }
+  }
+  function fmtTokens(n) {
+    n = Number(n) || 0;
+    if (n >= 1e8) return (n / 1e8).toFixed(2) + ' 亿';
+    if (n >= 1e4) {
+      const v = n / 1e4;
+      return v >= 100 ? v.toFixed(1) + ' 万' : v.toFixed(2).replace(/\.?0+$/, '') + ' 万';
+    }
+    return fmtInt(n);
+  }
+  function money(usd) {
+    if (usd === null || usd === undefined) return '—';
+    const cfg = (state.meta && state.meta.config) || { currency: 'CNY', usd_to_cny: 7.2 };
+    const isCny = cfg.currency !== 'USD';
+    const val = Number(usd || 0) * (isCny ? Number(cfg.usd_to_cny || 7.2) : 1);
+    const digits = Math.abs(val) >= 1000 ? 0 : 2;
+    let text;
+    try { text = val.toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
+    catch (e) { text = val.toFixed(digits); }
+    return (isCny ? '¥' : '$') + text;
+  }
+  function fmtDateTime(ts) {
+    if (!ts) return '—';
+    const d = new Date(Number(ts) * 1000);
+    if (isNaN(d.getTime())) return '—';
+    const p = function (x) { return String(x).padStart(2, '0'); };
+    return (d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function todayIso() {
+    const d = new Date();
+    const p = function (x) { return String(x).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function fmtTime(ts) {
+    if (!ts) return '—';
+    const d = new Date(Number(ts) * 1000);
+    if (isNaN(d.getTime())) return '—';
+    const p = function (x) { return String(x).padStart(2, '0'); };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+  function appInfo(id) {
+    const found = state.meta && state.meta.apps ? state.meta.apps.find(function (a) { return a.app === id; }) : null;
+    return found || APP_FALLBACK[id] || { name: id || '未知', color: '#7d8a80', soft: '#eef0ed' };
+  }
+  function appSymbol(id) {
+    return APP_SYMBOLS[id] || 'ti-app-unknown';
+  }
+  function appGlyph(id, cls) {
+    return '<svg class="app-glyph' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#' + appSymbol(id) + '"></use></svg>';
+  }
+  function appIconBadge(id, cls) {
+    const info = appInfo(id);
+    return '<span class="app-chip-ic' + (cls ? ' ' + cls : '') + '" style="background:' + esc(info.soft) + ';color:' + esc(info.color) + '">' + appGlyph(id) + '</span>';
+  }
+  function appChip(id, compact) {
+    const info = appInfo(id);
+    return '<span class="' + (compact ? 'app-mini' : 'app-chip') + '">' + appIconBadge(id) + '<span>' + esc(info.name) + '</span></span>';
+  }
+  function appMiniList(ids) {
+    if (!ids || !ids.length) return '';
+    return '<div class="chips">' + ids.map(function (id) { return appChip(id, true); }).join('') + '</div>';
+  }
+  function costBadge(status) {
+    const item = COST_STATUS[status] || ['warn', '未定价'];
+    return '<span class="badge ' + item[0] + '">' + esc(item[1]) + '</span>';
+  }
+  function costDisplay(obj) {
+    const priced = Number(obj.priced_tokens || 0);
+    const unknown = Number(obj.cost_unknown_tokens || 0);
+    if (priced <= 0 && unknown > 0) return '<span class="cost-unpriced">未定价</span>';
+    if (!priced && !unknown) return '<span class="cost-known">—</span>';
+    const base = money(obj.cost_usd || 0);
+    if (unknown > 0) return '<span class="cost-partial" title="另有 ' + fmtInt(unknown) + ' Token 未定价">' + base + '<sup>+</sup></span>';
+    return '<span class="cost-known">' + base + '</span>';
+  }
+  function statusBadge(status, retained) {
+    const map = {
+      ok: ['ok', '正常'],
+      partial: ['warn', '部分可用'],
+      not_found: ['warn', '未找到'],
+      unsupported: ['warn', '结构不支持'],
+      locked: ['warn', '加密未读取'],
+      error: ['err', '读取失败']
+    };
+    const item = map[status] || ['warn', String(status || '未知')];
+    const label = retained ? item[1] + ' · 保留历史' : item[1];
+    return '<span class="badge ' + item[0] + '">' + esc(label) + '</span>';
+  }
+  function sourceStateText(status) {
+    return { ok: '正常', partial: '部分可用', not_found: '未找到', unsupported: '结构不支持', locked: '加密未读取', error: '读取失败' }[status] || String(status || '未知');
+  }
+  function sourceStateClass(status) {
+    if (status === 'ok') return 'ok';
+    if (status === 'locked' || status === 'unsupported') return 'locked';
+    if (status === 'error') return 'bad';
+    return '';
+  }
+  function modeBadge(measurement) {
+    const cls = measurement === 'exact' ? 'info' : (measurement === 'unavailable' ? 'warn' : '');
+    return '<span class="badge ' + cls + '">' + esc(MEASUREMENT_LABEL[measurement] || measurement) + '</span>';
+  }
+  function emptyState(text) {
+    return '<div class="empty-state">' + esc(text) + '</div>';
+  }
+
+  function api(path, options) {
+    options = options || {};
+    const fetchOpts = { cache: 'no-store', method: options.method || 'GET', headers: {} };
+    if (options.body !== undefined) {
+      fetchOpts.headers['Content-Type'] = 'application/json';
+      fetchOpts.body = typeof options.body === 'string' ? options.body : JSON.stringify(options.body);
+    }
+    return fetch(path, fetchOpts).then(function (res) {
+      return res.text().then(function (text) {
+        let data = null;
+        try { data = text ? JSON.parse(text) : {}; } catch (e) { data = null; }
+        if (!res.ok || !data || data.ok === false) {
+          throw new Error((data && data.error) || ('请求失败（HTTP ' + res.status + '）'));
+        }
+        return data;
+      });
+    });
+  }
+  function queryString(extra) {
+    const p = new URLSearchParams();
+    p.set('range', optionsRange());
+    p.set('app', state.app);
+    if (extra) Object.keys(extra).forEach(function (k) { p.set(k, extra[k]); });
+    return p.toString();
+  }
+  function optionsRange() { return state.range; }
+  function toast(message, kind) {
+    const el = $('toast');
+    el.textContent = message;
+    el.className = 'toast show' + (kind === 'error' ? ' error' : '');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(function () { el.className = 'toast'; }, 3200);
+  }
+  function setBusy(on, text) {
+    const el = $('busy');
+    if (on) { $('busyText').textContent = text || '正在读取本地统计…'; el.classList.remove('is-hidden'); }
+    else { el.classList.add('is-hidden'); }
+  }
+
+  /* -------------------------------------------------------------- startup */
+  function tabFromHash() {
+    const h = String(location.hash || '').replace('#', '');
+    return TAB_ORDER.indexOf(h) >= 0 ? h : 'overview';
+  }
+  function isWidgetMode() { return document.body.classList.contains('widget-mode'); }
+  function stopAutoRefresh() {
+    if (state.autoTimer) { clearInterval(state.autoTimer); state.autoTimer = null; }
+  }
+  function startAutoRefresh() {
+    stopAutoRefresh();
+    if (!state.autoRefresh) return;
+    state.autoTimer = setInterval(function () {
+      if (document.hidden || !state.overview) return;
+      api('/api/overview?' + queryString()).then(function (res) {
+        if (!state.overview) return;
+        state.overview = res.overview;
+        if (state.tab === 'widget') renderWidget();
+      }).catch(function () { /* 自动刷新失败保持上一次画面，不打断 */ });
+    }, state.autoRefresh * 1000);
+  }
+  function bootstrap() {
+    setBusy(true, '正在读取本地统计…');
+    const params = new URLSearchParams(location.search || '');
+    const widgetRequested = params.get('widget') === '1';
+    const autoRaw = parseInt(params.get('auto') || '', 10);
+    state.autoRefresh = (isFinite(autoRaw) && autoRaw >= 15) ? Math.min(autoRaw, 3600) : 0;
+    Promise.all([
+      api('/api/meta'),
+      api('/api/overview?' + queryString())
+    ]).then(function (pair) {
+      state.meta = pair[0].meta;
+      state.overview = pair[1].overview;
+      state.sessions = null;
+      state.booted = true;
+      state.tab = widgetRequested ? 'widget' : tabFromHash();
+      document.body.classList.toggle('widget-mode', widgetRequested);
+      updateHeaderControls();
+      if (widgetRequested) startAutoRefresh();
+      if (state.tab === 'sessions' && !state.sessions) {
+        renderActiveView();
+        return loadSessions(true).then(function () { renderActiveView(); });
+      }
+      renderActiveView();
+      if (!state.meta.event_count) toast('还没有本地用量记录，请确认应用已产生过用量');
+    }).catch(function (err) {
+      renderFatal(err.message || '加载失败');
+    }).finally(function () { setBusy(false); });
+  }
+
+  function reloadOverview() {
+    return api('/api/overview?' + queryString()).then(function (res) { state.overview = res.overview; });
+  }
+  function loadSessions(reset) {
+    const offset = reset || !state.sessions ? 0 : state.sessions.items.length;
+    return api('/api/sessions?' + queryString({ limit: state.sessionLimit, offset: offset })).then(function (res) {
+      const data = res.sessions;
+      if (reset || !state.sessions) {
+        state.sessions = data;
+      } else {
+        state.sessions.items = state.sessions.items.concat(data.items);
+        state.sessions.total = data.total;
+        state.sessions.offset = data.offset;
+        state.sessions.limit = data.limit;
+      }
+      return data;
+    });
+  }
+  function onFilterChanged() {
+    hideTip();
+    updateHeaderControls();
+    if (state.tab === 'settings') return;
+    setBusy(true, '正在重新汇总…');
+    reloadOverview().then(function () {
+      if (state.tab === 'sessions') return loadSessions(true);
+      return null;
+    }).then(function () {
+      renderActiveView();
+    }).catch(function (err) {
+      toast(err.message || '刷新汇总失败', 'error');
+    }).finally(function () { setBusy(false); });
+  }
+  function refreshAll() {
+    const btn = $('refreshBtn');
+    if (btn && btn.disabled) return;
+    if (btn) { btn.disabled = true; btn.classList.add('spinning'); }
+    $('refreshLabel').textContent = '扫描中…';
+    setBusy(true, '正在只读扫描本地日志…');
+    api('/api/refresh', { method: 'POST', body: '{}' })
+      .then(function () {
+        return Promise.all([api('/api/meta'), api('/api/overview?' + queryString())]);
+      })
+      .then(function (pair) {
+        state.meta = pair[0].meta;
+        state.overview = pair[1].overview;
+        state.sessions = null;
+        if (state.tab === 'sessions') return loadSessions(true);
+        return null;
+      })
+      .then(function () {
+        updateHeaderControls();
+        renderActiveView();
+        toast('扫描完成 · 仅读取本地文件');
+      })
+      .catch(function (err) { toast(err.message || '扫描失败', 'error'); })
+      .finally(function () {
+        setBusy(false);
+        if (btn) { btn.disabled = false; btn.classList.remove('spinning'); }
+        $('refreshLabel').textContent = '刷新数据';
+      });
+  }
+
+  function updateHeaderControls() {
+    document.querySelectorAll('#rangeSeg button').forEach(function (btn) {
+      const active = btn.dataset.range === state.range;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    const sel = $('appFilter');
+    if (sel && sel.value !== state.app) sel.value = state.app;
+    const filterIcon = $('appFilterIcon');
+    const filterUse = $('appFilterIconUse');
+    if (filterIcon && filterUse) {
+      const activeInfo = state.app === 'all' ? null : appInfo(state.app);
+      filterIcon.style.color = activeInfo ? activeInfo.color : 'var(--accent)';
+      filterUse.setAttribute('href', '#' + (activeInfo ? appSymbol(state.app) : 'ti-app-all'));
+    }
+    document.querySelectorAll('#tabs .tab').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.tab === state.tab);
+    });
+    $('exportCsv').href = '/api/export?format=csv&kind=events&' + queryString();
+    $('exportJson').href = '/api/export?format=json&kind=snapshot&' + queryString();
+    if (state.meta) {
+      const m = state.meta;
+      const parts = [];
+      parts.push('上次扫描 ' + (m.last_scan ? fmtDateTime(m.last_scan) : '—'));
+      parts.push(fmtInt(m.event_count) + ' 条记录');
+      parts.push('v' + m.version);
+      $('footerScan').textContent = parts.join(' · ');
+    }
+  }
+
+  function renderFatal(message) {
+    TAB_ORDER.forEach(function (t) {
+      const el = $('view-' + t); if (el) el.classList.add('is-hidden');
+    });
+    const el = $('view-' + (TAB_ORDER.indexOf(state.tab) >= 0 ? state.tab : 'overview'));
+    el.classList.remove('is-hidden');
+    el.innerHTML = '<div class="card fatal-card"><h3>暂时无法读取本地统计</h3><p>' + esc(message) + '</p><button class="btn btn-dark" id="retryBtn" type="button">重新加载</button></div>';
+  }
+
+  function setWidgetMode(on) {
+    document.body.classList.toggle('widget-mode', on);
+    if (on) {
+      if (state.tab !== 'widget') {
+        state.tab = 'widget';
+        hideTip();
+        updateHeaderControls();
+      }
+      const q = state.autoRefresh > 0 ? ('?widget=1&auto=' + state.autoRefresh + '#widget') : '?widget=1#widget';
+      try { history.replaceState(null, '', q); } catch (e) {}
+      startAutoRefresh();
+      renderActiveView();
+      try { window.scrollTo(0, 0); } catch (e) {}
+    } else {
+      state.autoRefresh = 0;
+      stopAutoRefresh();
+      try { history.replaceState(null, '', location.pathname + '#overview'); } catch (e) {}
+      switchTab('overview');
+    }
+  }
+  function switchTab(tab) {
+    if (state.tab === tab) return;
+    state.tab = tab;
+    try { history.replaceState(null, '', '#' + tab); } catch (e) {}
+    hideTip();
+    updateHeaderControls();
+    TAB_ORDER.forEach(function (t) {
+      const el = $('view-' + t);
+      if (el) el.classList.toggle('is-hidden', t !== tab);
+    });
+    if (tab === 'sessions' && !state.sessions) {
+      $('view-sessions').innerHTML = '<div class="card">' + emptyState('正在读取会话列表…') + '</div>';
+      loadSessions(true).then(function () { renderSessions(); }).catch(function (err) {
+        $('view-sessions').innerHTML = '<div class="card">' + emptyState('会话读取失败：' + err.message) + '</div>';
+      });
+    } else {
+      renderActiveView();
+    }
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+  function renderActiveView() {
+    TAB_ORDER.forEach(function (t) {
+      const el = $('view-' + t); if (el) el.classList.toggle('is-hidden', t !== state.tab);
+    });
+    if (!state.overview) return;
+    if (state.tab === 'overview') renderOverview();
+    else if (state.tab === 'models') renderModels();
+    else if (state.tab === 'apps') renderApps();
+    else if (state.tab === 'sessions') renderSessions();
+    else if (state.tab === 'widget') renderWidget();
+    else if (state.tab === 'settings') renderSettings();
+  }
+
+  /* -------------------------------------------------------------- charts */
+  function niceMax(value) {
+    if (!value || value <= 0) return 1;
+    const exp = Math.floor(Math.log10(value));
+    const f = value / Math.pow(10, exp);
+    let nf;
+    if (f <= 1) nf = 1;
+    else if (f <= 2) nf = 2;
+    else if (f <= 2.5) nf = 2.5;
+    else if (f <= 5) nf = 5;
+    else nf = 10;
+    return nf * Math.pow(10, exp);
+  }
+  function sparklineSvg(daily) {
+    const W = 520, H = 60, pad = 5;
+    const values = daily.map(function (d) { return Number(d.total) || 0; });
+    const max = Math.max.apply(null, values.concat([1]));
+    const n = values.length;
+    const pts = values.map(function (v, i) {
+      const x = n <= 1 ? W / 2 : pad + i * (W - pad * 2) / (n - 1);
+      const y = H - pad - (v / max) * (H - pad * 2 - 2);
+      return [x, y];
+    });
+    let line = '';
+    if (pts.length) {
+      line = pts.map(function (p, i) { return (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    }
+    const area = pts.length ? (line + ' L' + pts[pts.length - 1][0].toFixed(1) + ' ' + H + ' L' + pts[0][0].toFixed(1) + ' ' + H + ' Z') : '';
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' +
+      '<defs><linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#A7E2C8" stop-opacity=".34"/><stop offset="100%" stop-color="#A7E2C8" stop-opacity="0"/>' +
+      '</linearGradient></defs>' +
+      (area ? '<path d="' + area + '" fill="url(#sparkFill)"/>' : '') +
+      (line ? '<path d="' + line + '" fill="none" stroke="#B6E7D2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>' : '') +
+      '</svg>';
+  }
+  function trendChartSvg(daily, apps) {
+    const W = 760, H = 256, left = 52, right = 12, top = 14, bottom = 32;
+    const plotW = W - left - right, plotH = H - top - bottom;
+    const activeApps = APP_ORDER.filter(function (id) {
+      return apps.some(function (a) { return a.app === id && Number(a.total_tokens) > 0; });
+    });
+    if (!daily.length) return emptyState('暂无日期数据');
+    const maxRaw = Math.max.apply(null, daily.map(function (d) { return Number(d.total) || 0; }).concat([1]));
+    const yMax = niceMax(maxRaw);
+    const n = daily.length;
+    const slot = plotW / n;
+    const barW = Math.max(2, Math.min(16, slot * 0.62));
+    let svg = '<svg class="chart-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="每日 Token 趋势">';
+    for (let g = 0; g <= 4; g++) {
+      const y = top + plotH - (plotH * g / 4);
+      const dash = g === 0 ? '' : ' stroke-dasharray="3 4"';
+      svg += '<line x1="' + left + '" y1="' + y.toFixed(1) + '" x2="' + (W - right) + '" y2="' + y.toFixed(1) + '" stroke="#e8e3d8" stroke-width="1"' + dash + '/>';
+      const val = yMax * g / 4;
+      svg += '<text x="' + (left - 8) + '" y="' + (y + 3.5).toFixed(1) + '" text-anchor="end">' + esc(g === 0 ? '0' : fmtTokens(val)) + '</text>';
+    }
+    daily.forEach(function (d, i) {
+      const xHit = left + i * slot;
+      const xBar = xHit + (slot - barW) / 2;
+      let yCursor = top + plotH;
+      svg += '<g class="day-col" data-i="' + i + '">';
+      activeApps.forEach(function (id) {
+        const val = Number(d[id]) || 0;
+        if (val <= 0) return;
+        const h = (val / yMax) * plotH;
+        const y = yCursor - h;
+        const color = appInfo(id).color;
+        svg += '<rect x="' + xBar.toFixed(2) + '" y="' + y.toFixed(2) + '" width="' + barW.toFixed(2) + '" height="' + Math.max(1, h - 0.7).toFixed(2) + '" rx="' + Math.min(2.2, barW / 3).toFixed(2) + '" fill="' + esc(color) + '"/>';
+        yCursor = y;
+      });
+      svg += '<rect class="day-hit" x="' + xHit.toFixed(2) + '" y="' + top + '" width="' + slot.toFixed(2) + '" height="' + plotH + '"/></g>';
+    });
+    const tickSet = new Set([0, Math.floor((n - 1) * 0.25), Math.floor((n - 1) * 0.5), Math.floor((n - 1) * 0.75), n - 1]);
+    Array.from(tickSet).filter(function (i) { return i >= 0 && i < n; }).sort(function (a, b) { return a - b; }).forEach(function (i, idx, arr) {
+      const x = left + i * slot + slot / 2;
+      const anchor = idx === 0 ? 'start' : (idx === arr.length - 1 ? 'end' : 'middle');
+      const xx = idx === 0 ? left : (idx === arr.length - 1 ? W - right : x);
+      svg += '<text x="' + xx.toFixed(1) + '" y="' + (H - 9) + '" text-anchor="' + anchor + '">' + esc(daily[i].date.slice(5)) + '</text>';
+    });
+    svg += '</svg>';
+    return svg;
+  }
+  function hideTip() {
+    const tip = $('chartTip');
+    if (tip) tip.classList.remove('show');
+  }
+  function showTipForDay(i, clientX, clientY) {
+    const tip = $('chartTip');
+    const ov = state.overview;
+    if (!ov || !ov.daily[i]) return;
+    const d = ov.daily[i];
+    const activeApps = ov.apps.filter(function (a) { return Number(a.total_tokens) > 0; });
+    let html = '<div class="tip-date">' + esc(d.date) + '</div>' +
+      '<div class="tip-total">' + esc(fmtTokens(d.total)) + '<span>' + esc(fmtInt(d.total)) + ' Token</span></div>';
+    activeApps.forEach(function (a) {
+      const val = Number(d[a.app]) || 0;
+      if (val > 0) {
+        html += '<div class="tip-row"><i class="app-dot" style="background:' + esc(a.color) + '"></i>' + esc(a.name) + '<span class="tip-val">' + esc(fmtTokens(val)) + '</span></div>';
+      }
+    });
+    html += '<div class="tip-foot">' + esc(fmtInt(d.events)) + ' 条记录 · ' + esc(fmtInt(d.calls)) + ' 次调用</div>';
+    tip.innerHTML = html;
+    tip.classList.add('show');
+    const rect = tip.getBoundingClientRect();
+    const w = rect.width || 210, h = rect.height || 100;
+    let left = clientX + 16;
+    if (left + w > window.innerWidth - 10) left = clientX - w - 16;
+    left = Math.max(8, left);
+    let top = clientY - h - 14;
+    if (top < 8) top = clientY + 16;
+    top = Math.min(top, window.innerHeight - h - 8);
+    tip.style.left = left + 'px';
+    tip.style.top = top + 'px';
+  }
+  function bindChartHover() {
+    const wrap = document.querySelector('#view-overview .chart-wrap');
+    if (!wrap) return;
+    wrap.addEventListener('mousemove', function (ev) {
+      const hit = ev.target.closest ? ev.target.closest('.day-hit') : null;
+      if (!hit) { hideTip(); return; }
+      const col = hit.closest('.day-col');
+      const i = Number(col ? col.dataset.i : hit.parentNode.dataset.i);
+      if (!isNaN(i)) showTipForDay(i, ev.clientX, ev.clientY);
+    });
+    wrap.addEventListener('mouseleave', hideTip);
+  }
+
+  /* ------------------------------------------------------------ overview */
+  function tokenStructure(s) {
+    const items = [
+      { key: 'input_tokens', label: '输入（未缓存）', color: 'var(--c-input)', sub: '' },
+      { key: 'cache_read_tokens', label: '缓存读取', color: 'var(--c-cache)', sub: '' },
+      { key: 'cache_write_tokens', label: '缓存写入', color: 'var(--c-cwrite)', sub: '' },
+      { key: 'output_tokens', label: '输出（含推理）', color: 'var(--c-output)', sub: Number(s.reasoning_tokens) > 0 ? '其中推理 ' + fmtTokens(s.reasoning_tokens) : '' },
+      { key: 'unknown_tokens', label: '未拆分（仅汇总）', color: 'var(--c-unknown)', sub: '仅已知总量' }
+    ];
+    const total = Number(s.total_tokens) || 0;
+    let bar = '';
+    let legend = '';
+    items.forEach(function (it) {
+      const val = Number(s[it.key]) || 0;
+      if (val > 0 && total > 0) {
+        bar += '<span style="width:' + (val / total * 100).toFixed(3) + '%;background:' + it.color + '" title="' + esc(it.label + ' ' + fmtInt(val) + ' Token') + '"></span>';
+      }
+      if (val > 0 || it.key !== 'unknown_tokens') {
+        const pctText = (total ? (val / total * 100).toFixed(1) : '0.0') + '%';
+        const subText = it.key === 'unknown_tokens' ? '仅已知总量' : (it.sub ? it.sub + ' · ' + pctText : pctText);
+        legend += '<div class="struct-item" title="' + esc(fmtInt(val) + ' Token') + '"><span class="struct-swatch" style="background:' + it.color + '"></span><div><div class="name">' + esc(it.label) + '</div>' +
+          '<div class="val">' + esc(fmtTokens(val)) + '</div><div class="sub">' + esc(subText) + '</div></div></div>';
+      }
+    });
+    if (!bar) bar = '<span style="width:100%;background:#e8e4da"></span>';
+    return '<div class="struct-bar">' + bar + '</div><div class="struct-legend">' + legend + '</div>' +
+      '<div class="struct-note">各分项不重复加总；推理 Token 已包含在输出中。Codex 已按 rollout 逐次拆分输入 / 缓存读 / 缓存写 / 输出并按真实日期与模型归因；旧格式 token_count 段或纯线程表回退会保守标为汇总。本机 84 条 Codex 旧段已从 token_count 拆出四项，所以「未拆分」为 0，但仍不计入缓存省钱估算。</div>';
+  }
+  function renderCostExplainer(ov) {
+    const s = ov.summary;
+    const cfg = (state.meta && state.meta.config) || { usd_to_cny: 7.2 };
+    const avg = s.avg_usd_per_million != null ? money(s.avg_usd_per_million) + ' / 百万 Token' : '—';
+    const pricedShare = Number(s.cost_coverage_pct || 0);
+    const cacheHit = Number(s.cache_hit_rate_pct || 0);
+    const cacheSave = Number(s.cache_savings_usd || 0);
+    const costTop = ov.models.filter(function (m) { return Number(m.cost_usd || 0) > 0; })
+      .slice().sort(function (a, b) { return b.cost_usd - a.cost_usd; }).slice(0, 3);
+    const rows = costTop.map(function (m) {
+      const tShare = clamp(m.share, 0, 100);
+      const cShare = clamp(m.cost_share, 0, 100);
+      const avgPart = m.avg_usd_per_million != null ? '<span>均价 <b>' + esc(money(m.avg_usd_per_million)) + '</b> / 百万</span>' : '';
+      return '<div class="relation-row">' +
+        '<div class="relation-name">' + esc(m.model) + '</div>' +
+        '<div class="relation-meta"><span>Token 占比 <b>' + m.share.toFixed(1) + '%</b></span><span>费用占比 <b>' + m.cost_share.toFixed(1) + '%</b></span>' + avgPart + '</div>' +
+        '<div class="relation-bars">' +
+          '<div class="relation-bar" title="Token 占比 ' + m.share.toFixed(1) + '%"><span class="relation-track"><span class="relation-token" style="width:' + tShare.toFixed(2) + '%"></span></span></div>' +
+          '<div class="relation-bar" title="费用占比 ' + m.cost_share.toFixed(1) + '%"><span class="relation-track"><span class="relation-cost" style="width:' + cShare.toFixed(2) + '%"></span></span></div>' +
+        '</div></div>';
+    }).join('');
+    const relationHtml = rows
+      ? '<div class="relation-legend"><span><i class="relation-swatch relation-token"></i>Token 占比</span><span><i class="relation-swatch relation-cost"></i>费用占比（已定价部分）</span></div><div class="relation-list">' + rows + '</div>'
+      : '<p class="form-hint">当前筛选下暂无已定价模型；可在「设置」填写单价后重新计算。</p>';
+    return '<article class="card explain-card"><div class="card-head"><div><div class="card-title">单价 × Token = 费用，怎么读懂？</div>' +
+      '<div class="card-desc">Token 是「用了多少」，单价是「每百万 Token 多少钱」，两者相乘才是费用</div></div><span class="badge info">通俗解释</span></div>' +
+      '<div class="explain-grid">' +
+        '<div class="formula-box"><div class="formula-label">最直观的算法</div>' +
+          '<div class="formula-main">费用 ≈ Token 数 ÷ 100 万 × <b>该 Token 的单价</b></div>' +
+          '<div class="formula-sub">同一模型按 输入 / 缓存读取 / 缓存写入 / 输出 分开计价，再把分项费用相加；页面按 1 USD = ' + esc(cfg.usd_to_cny) + ' CNY 折算显示。<br>缓存省下的钱 = 缓存读 Token ÷ 100 万 ×（普通输入单价 − 缓存读单价）。</div></div>' +
+        '<div><ul class="explain-list">' +
+          '<li><b>缓存帮你省了多少</b>：已拆分 Token 的缓存命中率 <b>' + cacheHit.toFixed(1) + '%</b>；相比全部按普通输入全价计费，参考口径约省 <b>' + esc(money(cacheSave)) + '</b>（仅统计逐条精确且已定价事件，不含订阅套餐官方账单）。</li>' +
+          '<li><b>缓存读取通常最便宜</b>：缓存 Token 很多，费用不一定高，所以缓存读取单独计价；同样 1 亿 Token，缓存读取与普通输入可能差几十倍。</li>' +
+          '<li><b>不同模型单价差很多</b>：只比 Token 多少会误判，要同时看「费用占比」和「均价 / 百万」。</li>' +
+          '<li><b>未定价不按 0 元算</b>：当前已定价 Token ' + pricedShare.toFixed(1) + '%，这部分平均 ' + esc(avg) + '；未定价的 Token 单独列出。</li>' +
+          '<li><b>参考价不等于官方账单</b>：这里统一按公开 API 标价折算；Codex 等订阅套餐按官方月费与额度计，页面金额不能当作实际扣款。</li>' +
+        '</ul></div>' +
+      '</div>' +
+      '<div style="margin-top:14px"><div class="card-desc" style="margin-top:0;font-weight:650;color:var(--ink-2)">花钱最多的模型：Token 占比和费用占比并不一样</div>' + relationHtml + '</div>' +
+    '</article>';
+  }
+  function renderIntegrity(ov) {
+    const it = ov.integrity;
+    if (!it) return '';
+    const ok = it.checks.filter(function (c) { return c.ok; }).length;
+    const chips = it.checks.map(function (c) {
+      return '<span class="integrity-chip' + (c.ok ? '' : ' bad') + '" title="' + esc(c.detail) + '">' + (c.ok ? '✓' : '✕') + ' ' + esc(c.label) +
+        '<span class="ic-detail">' + esc(c.detail) + '</span></span>';
+    }).join('');
+    const pills = it.sources.map(function (s) {
+      const cls = sourceStateClass(s.status);
+      const meta = s.status === 'ok' ? ' · ' + fmtInt(s.records) + ' 条 / ' + fmtTokens(s.total_tokens) : '';
+      return '<span class="source-pill ' + cls + '" title="' + esc(s.detail + ' · ' + s.pretty_source_path) + '">' +
+        appIconBadge(s.app) +
+        '<span class="sp-name">' + esc(s.name) + '</span><span class="sp-state">' + esc(sourceStateText(s.status) + meta) + '</span></span>';
+    }).join('');
+    return '<article class="card integrity-card"><div class="integrity-head"><div><div class="card-title">计算与读取链路自检</div>' +
+      '<div class="card-desc">逐条分项和、应用 / 模型 / 趋势汇总、费用覆盖，以及每个数据源的实际读取状态</div></div>' +
+      '<span class="badge ' + (it.ok ? 'ok' : 'err') + '">' + ok + '/' + it.checks.length + (it.ok ? ' 项通过' : ' 项异常') + '</span></div>' +
+      '<div class="integrity-checks">' + chips + '</div><div class="integrity-sources">' + pills + '</div></article>';
+  }
+  function codexAnchorData() {
+    const cfg = (state.meta && state.meta.config) || {};
+    const off = Number(cfg.codex_official_tokens || 0);
+    if (!isFinite(off) || off <= 0) return null;
+    const codex = ((state.meta && state.meta.apps) || []).find(function (a) { return a.app === 'codex'; });
+    const local = Number((codex && codex.total_tokens) || 0);
+    if (!isFinite(local) || local <= 0) return null;
+    return { off: off, local: local, ratio: local / off };
+  }
+  function codexAnchorText(data) {
+    return 'Codex 官网累计对照（手动锚点）：官方面板 ' + esc(fmtInt(data.off)) + ' Token（' + esc(fmtTokens(data.off)) +
+      '） · 本地全时段校准累计 ' + esc(fmtInt(data.local)) + ' Token（' + esc(fmtTokens(data.local)) + '） ≈ 官方的 ' +
+      '<b>' + data.ratio.toFixed(2) + ' 倍</b>。差在统计范围与口径：本地按 rollout 逐次调用去重校准，官方面板还可能包含自动审查 / 子代理 / 云端未写入本地日志的调用，不能直接当官方账单。';
+  }
+  function renderBillingNotice(ov) {
+    const b = ov.billing || {};
+    if (!b || !b.notice) return '';
+    const subs = (b.subscription_apps || []).map(function (x) {
+      return x.name + (x.plan_label ? '（' + x.plan_label + '）' : '');
+    }).join('、');
+    const anchor = codexAnchorData();
+    return '<article class="billing-banner"><div class="bb-mark" aria-hidden="true">参考</div><div>' +
+      '<div class="bb-title">' + esc(b.label || 'API 标价参考（非官方账单）') + '</div>' +
+      '<div class="bb-text">' + esc(b.notice) + (subs ? ' <b>本机检测到订阅套餐：' + esc(subs) + '。</b>' : '') + '</div>' +
+      (anchor ? '<div class="bb-anchor">' + codexAnchorText(anchor) + '</div>' : '') +
+      '</div></article>';
+  }
+  function renderFreePolicy(ov) {
+    const fp = ov.free_policy || null;
+    if (!fp || !fp.notice) return '';
+    const included = !!fp.included;
+    const stats = 'Free 模型 ' + fmtInt(fp.models) + ' 个 · ' + fmtInt(fp.events) + ' 条事件 · ' + fmtTokens(fp.tokens) + ' Token · 记录费用 ' + money(fp.cost_usd || 0) +
+      (included ? '（已计入上方统计）' : '（当前已从总览 / 会话 / 导出排除，缓存未删除）');
+    return '<article class="free-policy-banner' + (included ? '' : ' off') + '"><div class="fp-mark" aria-hidden="true">FREE</div><div class="fp-body">' +
+      '<div class="fp-title">' + esc(included ? 'Free 模型已计入统计' : 'Free 模型已排除统计') + '</div>' +
+      '<div class="fp-text">' + esc(fp.notice) + '</div>' +
+      '<div class="fp-stats">' + esc(stats) + '</div>' +
+      '</div><button class="btn-link" type="button" data-goto="settings">' + (included ? '关闭计入 →' : '去开启 →') + '</button></article>';
+  }
+  function renderOverview() {
+    const ov = state.overview;
+    const s = ov.summary;
+    const total = Number(s.total_tokens) || 0;
+    const exactPct = total ? (s.exact_tokens / total * 100) : 0;
+    const aggregatePct = 100 - exactPct;
+    const heroMeta = ov.apps.filter(function (a) { return a.total_tokens > 0; }).map(function (a) {
+      return '<span class="hm-item">' + appIconBadge(a.app) + esc(a.name) + ' ' + esc(fmtTokens(a.total_tokens)) + '</span>';
+    }).join('') || '<span class="hm-item">当前筛选暂无用量</span>';
+
+    const costSub = total
+      ? '已定价覆盖 <b>' + s.cost_coverage_pct.toFixed(1) + '%</b> Token · <b>' + fmtInt(s.unpriced_models) + '</b> 个模型待定价<br>原始记录 ' + money(s.cost_recorded_usd) + ' · 估算 ' + money(s.cost_estimated_usd)
+      : '暂无用量';
+
+    const legend = ov.apps.filter(function (a) { return a.total_tokens > 0; }).map(function (a) {
+      return '<span><i class="app-dot" style="background:' + esc(a.color) + '"></i>' + esc(a.name) + '</span>';
+    }).join('') || '<span class="muted">暂无应用数据</span>';
+
+    const appBars = ov.apps.map(function (a) {
+      const isLocked = a.measurement === 'unavailable';
+      const barWidth = (Number(a.share) > 0 ? Math.max(clamp(a.share, 0, 100), 1.2) : 0).toFixed(2);
+      const sub = isLocked
+        ? '<span>安全未读取</span><span>加密数据库 · 不参与统计</span><span>0 会话</span>'
+        : '<span>' + a.share.toFixed(1) + '%</span><span>' + fmtInt(a.sessions) + ' 会话 · ' + fmtInt(a.models) + ' 模型</span><span>' + costDisplay(a) + '</span>';
+      return '<div class="app-bar-row">' +
+        '<div class="app-bar-head">' + appChip(a.app) + modeBadge(a.measurement) +
+        '<span class="app-bar-total">' + esc(fmtTokens(a.total_tokens)) + '</span></div>' +
+        '<div class="progress"><span style="width:' + barWidth + '%;background:' + esc(a.color) + '"></span></div>' +
+        '<div class="app-bar-sub">' + sub + '</div>' +
+        '</div>';
+    }).join('');
+
+    const topRows = ov.models.slice(0, 6).map(function (m, i) {
+      return '<tr><td class="rank">' + String(i + 1).padStart(2, '0') + '</td>' +
+        '<td><div class="model-name">' + esc(m.model) + (m.is_free ? '<span class="free-tag">FREE</span>' : '') + '</div>' + appMiniList(m.apps) + '</td>' +
+        '<td class="num strong">' + esc(fmtTokens(m.total_tokens)) + '</td>' +
+        '<td class="num muted">' + m.share.toFixed(1) + '%</td></tr>';
+    }).join('');
+    const topModels = topRows
+      ? '<table class="compact-table"><thead><tr><th>#</th><th>模型</th><th class="num">Token</th><th class="num">占比</th></tr></thead><tbody>' + topRows + '</tbody></table>'
+      : emptyState('还没有模型用量记录');
+
+    const quality = ov.quality.map(function (q) {
+      return '<div class="quality-item">' +
+        '<div class="quality-head">' + appChip(q.app) + modeBadge(q.measurement) + statusBadge(q.status) + '</div>' +
+        '<div class="quality-detail">' + esc(q.status_detail) + '</div>' +
+        '<ul>' + q.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' +
+        '</div>';
+    }).join('');
+
+    const scanText = state.meta && state.meta.last_scan
+      ? '上次扫描 ' + fmtDateTime(state.meta.last_scan) + (state.meta.last_scan_duration_ms != null ? ' · 用时 ' + fmtInt(state.meta.last_scan_duration_ms) + ' ms' : '') + '。变更源文件后点击右上角「刷新数据」重新汇总。'
+      : '尚未扫描。点击右上角「刷新数据」开始读取本地日志。';
+
+    const codexNote = ov.apps.some(function (a) { return a.app === 'codex' && a.total_tokens > 0; })
+      ? ' · Codex 按真实调用日期归档'
+      : '';
+
+    $('view-overview').innerHTML =
+      '<section class="hero-grid">' +
+        '<article class="hero-card">' +
+          '<div class="hero-top"><span class="hero-eyebrow">总 Token 用量</span><span class="hero-range">' + esc(ov.range.label) + ' · ' + fmtInt(ov.range.days) + ' 天</span></div>' +
+          '<div class="hero-value">' + esc(fmtTokens(total)) + '</div>' +
+          '<div class="hero-exact">' + fmtInt(total) + ' Token · ' + fmtInt(s.apps_used) + ' 个应用 · ' + fmtInt(s.models) + ' 个模型</div>' +
+          '<div class="hero-spark">' + sparklineSvg(ov.daily) + '</div>' +
+          '<div class="hero-meta">' + heroMeta + '<span class="hm-item hm-right">逐条精确 ' + exactPct.toFixed(1) + '% · 汇总 ' + aggregatePct.toFixed(1) + '%</span></div>' +
+        '</article>' +
+        '<div class="kpi-stack">' +
+          '<article class="kpi-card"><div class="kpi-label"><span>API 标价参考</span><span class="kpi-tag">非账单 · ' + (state.meta.config.currency === 'USD' ? 'USD' : 'CNY') + '</span></div>' +
+            '<div class="kpi-value">' + money(s.cost_total_usd) + '</div><div class="kpi-sub">' + costSub + '</div></article>' +
+          '<article class="kpi-card"><div class="kpi-label"><span>活跃天数</span><span class="kpi-tag">连续 ' + fmtInt(s.streak_current) + ' 天</span></div>' +
+            '<div class="kpi-value">' + fmtInt(s.active_days) + '<span class="unit">天</span></div>' +
+            '<div class="kpi-sub">最长连续 ' + fmtInt(s.streak_longest) + ' 天' + (s.peak_day.date ? ' · 峰值 ' + esc(s.peak_day.date.slice(5)) + '（' + esc(fmtTokens(s.peak_day.tokens)) + '）' : '') + '</div></article>' +
+        '</div>' +
+        '<div class="kpi-stack">' +
+          '<article class="kpi-card"><div class="kpi-label"><span>会话数</span><span class="kpi-tag">平均 ' + esc(fmtTokens(s.avg_per_session)) + '</span></div>' +
+            '<div class="kpi-value">' + fmtInt(s.sessions) + '</div><div class="kpi-sub">日均 ' + esc(fmtTokens(s.avg_per_active_day)) + ' Token · 每个会话平均 Token</div></article>' +
+          '<article class="kpi-card"><div class="kpi-label"><span>调用次数</span><span class="kpi-tag">' + fmtInt(s.events) + ' 条记录</span></div>' +
+            '<div class="kpi-value">' + fmtInt(s.calls) + '<span class="unit">次</span></div>' +
+            '<div class="kpi-sub">' + (s.aggregate_tokens > 0 ? '含汇总口径 ' + esc(fmtTokens(s.aggregate_tokens)) + ' Token；逐条事件按每次响应计 1 次' : '全部来自逐条响应记录') + '</div></article>' +
+        '</div>' +
+      '</section>' +
+      renderBillingNotice(ov) +
+      renderFreePolicy(ov) +
+      renderIntegrity(ov) +
+      '<div class="grid-2">' +
+        '<article class="card"><div class="card-head"><div><div class="card-title">每日 Token 趋势</div><div class="card-desc">按应用堆叠 · 悬停查看当日明细' + esc(codexNote) + '</div></div><div class="legend">' + legend + '</div></div>' +
+          '<div class="chart-wrap">' + trendChartSvg(ov.daily, ov.apps) + '</div></article>' +
+        '<article class="card"><div class="card-head"><div><div class="card-title">应用构成</div><div class="card-desc">' + esc(ov.range.label) + ' · ' + fmtInt(s.apps_used) + ' 个应用有用量</div></div></div>' +
+          '<div class="app-bars">' + appBars + '</div>' +
+          '<div class="scan-note"><span class="pulse-dot"></span><span>' + esc(scanText) + '</span></div></article>' +
+      '</div>' +
+      '<div class="grid-2 bottom-row">' +
+        '<article class="card"><div class="card-head"><div><div class="card-title">Token 结构</div><div class="card-desc">按统一口径拆分 · 不重复计算缓存与推理</div></div></div>' + tokenStructure(s) + '</article>' +
+        '<article class="card"><div class="card-head"><div><div class="card-title">模型排行</div><div class="card-desc">按 Token 总量 · 合并跨应用同名模型</div></div><button class="btn-link" type="button" data-goto="models">查看全部 →</button></div>' + topModels + '</article>' +
+      '</div>' +
+      renderCostExplainer(ov) +
+      '<article class="card quality-card"><div class="card-head"><div><div class="card-title">数据口径与质量</div><div class="card-desc">每个数字都能追溯到本地只读来源</div></div><span class="badge ok">只读本地</span></div>' +
+        '<div class="quality-grid">' + quality + '</div></article>';
+
+    bindChartHover();
+  }
+
+  /* --------------------------------------------------------------- models */
+  function splitBar(m) {
+    const total = Math.max(1, Number(m.total_tokens) || 0);
+    const parts = [
+      ['input_tokens', 'var(--c-input)', '输入'],
+      ['cache_read_tokens', 'var(--c-cache)', '缓存读'],
+      ['cache_write_tokens', 'var(--c-cwrite)', '缓存写'],
+      ['output_tokens', 'var(--c-output)', '输出'],
+      ['unknown_tokens', 'var(--c-unknown)', '未拆分']
+    ];
+    let bar = '';
+    let titleParts = [];
+    parts.forEach(function (p) {
+      const val = Number(m[p[0]]) || 0;
+      if (val > 0) {
+        bar += '<span style="width:' + (val / total * 100).toFixed(3) + '%;background:' + p[1] + '"></span>';
+        titleParts.push(p[2] + ' ' + fmtInt(val));
+      }
+    });
+    const caption = Number(m.unknown_tokens) > 0 && Number(m.unknown_tokens) === Number(m.total_tokens)
+      ? '仅汇总总量'
+      : ('输入 ' + (m.input_tokens / total * 100).toFixed(0) + '% · 缓存 ' + ((m.cache_read_tokens + m.cache_write_tokens) / total * 100).toFixed(0) + '%');
+    return '<div class="split-bar" title="' + esc(titleParts.join(' / ')) + '">' + (bar || '<span style="width:100%;background:#e8e4da"></span>') + '</div>' +
+      '<div class="split-caption">' + esc(caption) + '</div>';
+  }
+  function renderModels() {
+    const ov = state.overview;
+    const s = ov.summary;
+    const view = $('view-models');
+    view.innerHTML =
+      '<div class="section-head"><div><h2>模型用量</h2><p>跨应用合并同名模型；费用优先采用本地记录的原始值，其次按 SQLite 同源快照与可编辑公开单价估算。带 free 标记的模型标为 FREE，默认按 0 元计入并可在设置关闭。</p></div>' +
+      '<div class="search-box"><input id="modelSearch" type="search" autocomplete="off" placeholder="搜索模型或应用…" value="' + esc(state.modelQuery) + '" aria-label="搜索模型"></div></div>' +
+      '<div class="stat-strip">' +
+        '<span class="stat-chip">模型 <b>' + fmtInt(s.models) + '</b></span>' +
+        '<span class="stat-chip">总 Token <b>' + esc(fmtTokens(s.total_tokens)) + '</b></span>' +
+        '<span class="stat-chip">Free 模型 <b>' + fmtInt(s.free_models || 0) + ' 个 · ' + esc(fmtTokens(s.free_tokens || 0)) + (s.free_included ? ' · 已计入' : ' · 已排除') + '</b></span>' +
+        '<span class="stat-chip">已定价 Token <b>' + s.cost_coverage_pct.toFixed(1) + '%</b></span>' +
+        '<span class="stat-chip">待定价模型 <b>' + fmtInt(s.unpriced_models) + '</b></span>' +
+        '<span class="stat-chip">记录费用 <b>' + money(s.cost_recorded_usd) + '</b></span>' +
+        '<span class="stat-chip">API 标价参考 <b>' + money(s.cost_estimated_usd) + '</b></span>' +
+        '<span class="stat-chip">已定价均价 <b>' + (s.avg_usd_per_million != null ? money(s.avg_usd_per_million) + ' / 百万' : '—') + '</b></span>' +
+      '</div>' +
+      '<div id="modelsTableHost"></div>';
+    renderModelsTable();
+  }
+  function renderModelsTable() {
+    const host = $('modelsTableHost');
+    if (!host) return;
+    const ov = state.overview;
+    const q = state.modelQuery.trim().toLowerCase();
+    const list = ov.models.filter(function (m) {
+      if (!q) return true;
+      if (String(m.model).toLowerCase().indexOf(q) >= 0) return true;
+      return m.apps.some(function (a) { return String(appInfo(a).name).toLowerCase().indexOf(q) >= 0 || a.indexOf(q) >= 0; });
+    });
+    if (!list.length) {
+      host.innerHTML = '<div class="card">' + emptyState(q ? '没有匹配「' + state.modelQuery + '」的模型' : '当前筛选下暂无模型用量') + '</div>';
+      return;
+    }
+    const rows = list.map(function (m) {
+      const costParts = [];
+      if (Number(m.cost_share) > 0) costParts.push('占费用 ' + m.cost_share.toFixed(1) + '%');
+      if (Number(m.cost_recorded_usd) > 0) costParts.push('记录 ' + money(m.cost_recorded_usd));
+      if (Number(m.cost_estimated_usd) > 0) costParts.push('估算 ' + money(m.cost_estimated_usd));
+      if (Number(m.cache_savings_usd) > 0) costParts.push('缓存省 ' + money(m.cache_savings_usd));
+      const costSub = costParts.length ? '<span class="cost-sub">' + esc(costParts.join(' · ')) + '</span>' : '';
+      const hasAvg = m.avg_usd_per_million !== null && m.avg_usd_per_million !== undefined;
+      const avgCell = hasAvg
+        ? money(m.avg_usd_per_million) + '<span class="cost-sub">已定价 ' + Number(m.priced_share || 0).toFixed(1) + '% Token</span>'
+        : '<span class="muted">—</span><span class="cost-sub">无已定价 Token</span>';
+      return '<tr>' +
+        '<td><div class="model-name">' + esc(m.model) + (m.is_free ? '<span class="free-tag">FREE</span>' : '') + '</div></td>' +
+        '<td>' + appMiniList(m.apps) + '</td>' +
+        '<td class="num strong">' + esc(fmtTokens(m.total_tokens)) + '<span class="cost-sub">' + fmtInt(m.total_tokens) + '</span></td>' +
+        '<td class="num"><span class="share-cell"><span class="share-track"><span style="width:' + clamp(m.share, 0, 100).toFixed(1) + '%"></span></span>' + m.share.toFixed(1) + '%</span></td>' +
+        '<td>' + splitBar(m) + '</td>' +
+        '<td class="num">' + (Number(m.calls) > 0 ? fmtInt(m.calls) : '<span class="muted" title="汇总口径事件不提供单次调用次数">—</span>') + '</td>' +
+        '<td class="num">' + costDisplay(m) + costSub + '</td>' +
+        '<td class="num">' + avgCell + '</td>' +
+        '<td>' + costBadge(m.cost_status) + '</td>' +
+        '</tr>';
+    }).join('');
+    host.innerHTML = '<div class="card table-card"><div class="table-wrap"><table class="data-table models-table"><thead><tr>' +
+      '<th>模型</th><th>应用</th><th class="num">总 Token</th><th class="num">占比</th><th>Token 拆分</th><th class="num">调用或记录</th><th class="num">费用</th><th class="num">均价 / 百万</th><th>状态</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+  }
+
+  /* ----------------------------------------------------------------- apps */
+  function renderApps() {
+    const ov = state.overview;
+    const cards = ov.apps.map(function (a) {
+      const locked = a.measurement === 'unavailable';
+      const barWidth = (Number(a.share) > 0 ? Math.max(clamp(a.share, 0, 100), 1.2) : 0).toFixed(2);
+      const noSessions = locked || Number(a.total_tokens) <= 0;
+      const footAction = noSessions
+        ? '<span class="app-foot-note">' + (locked ? '安全未读取，未生成会话' : '暂无用量') + '</span>'
+        : '<button class="btn-link" type="button" data-app-session="' + esc(a.app) + '">查看会话 →</button>';
+      return '<article class="app-card' + (locked ? ' app-card-locked' : '') + '" style="--app-color:' + esc(a.color) + '">' +
+        '<div class="app-card-top"><div class="app-icon" style="background:linear-gradient(145deg,' + esc(a.soft) + ',#fff);color:' + esc(a.color) + '">' + appGlyph(a.app) + '</div>' +
+          '<div><div class="app-card-name">' + esc(a.name) + '</div><div class="app-card-tag">' + esc(a.tagline) + '</div></div>' +
+          statusBadge(a.status, a.retained_history) + '</div>' +
+        '<div class="app-card-total">' + esc(fmtTokens(a.total_tokens)) + '<span>' + fmtInt(a.total_tokens) + ' Token · 占比 ' + a.share.toFixed(1) + '%</span></div>' +
+        '<div class="progress"><span style="width:' + barWidth + '%;background:' + esc(a.color) + '"></span></div>' +
+        '<div class="app-stat-grid">' +
+          '<div><span>会话</span><b>' + fmtInt(a.sessions) + '</b></div>' +
+          '<div><span>模型</span><b>' + fmtInt(a.models) + '</b></div>' +
+          '<div><span>记录</span><b>' + fmtInt(a.events) + '</b></div>' +
+          '<div><span>活跃天</span><b>' + fmtInt(a.days) + '</b></div>' +
+        '</div>' +
+        '<div class="app-source"><span>只读数据源</span><code title="' + esc(a.pretty_source_path) + '">' + esc(a.pretty_source_path) + '</code></div>' +
+        (locked ? '' : '<p class="app-detail">' + esc(a.status_detail) + '</p>') +
+        '<ul class="app-notes">' + a.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('') + '</ul>' +
+        '<div class="app-card-foot">' + modeBadge(a.measurement) +
+          (locked ? '' : '<span class="app-cost">' + costDisplay(a) + '</span>') +
+          footAction + '</div>' +
+        '</article>';
+    }).join('');
+    const safety = (state.meta.safety || []).map(function (t) {
+      return '<div class="safety-item"><span class="check">✓</span><span>' + esc(t) + '</span></div>';
+    }).join('');
+    const ecoStrip = ov.apps.map(function (a) {
+      const locked = a.measurement === 'unavailable';
+      const notFound = a.status === 'not_found';
+      const statusText = locked ? '加密未读取' : (notFound ? '未安装 · 灰态待检测' : (Number(a.total_tokens) > 0 ? fmtTokens(a.total_tokens) + ' Token' : sourceStateText(a.status)));
+      return '<div class="eco-item' + (locked ? ' locked' : '') + (notFound ? ' not-found' : '') + '" title="' + esc(a.name + ' · ' + a.tagline) + '">' +
+        '<span class="eco-icon" style="background:' + esc(a.soft) + ';color:' + esc(a.color) + '">' + appGlyph(a.app) + '</span>' +
+        '<span class="eco-meta"><b>' + esc(a.name) + '</b><small>' + esc(statusText) + '</small></span></div>';
+    }).join('');
+    $('view-apps').innerHTML =
+      '<div class="section-head"><div><h2>应用与数据源</h2><p>全部 7 个适配器只读本地文件；Claude Code 逐行解析 usage、Cline 系只读白名单数值，Cherry Studio 按白名单列统计，TraeWork CN 加密库仅探测不读取。未安装的国际工具以灰态展示。</p></div>' +
+      '<span class="pill"><span class="pulse-dot"></span>' + fmtInt(state.meta.event_count) + ' 条本地缓存记录</span></div>' +
+      '<div class="ecosystem-strip">' + ecoStrip + '</div>' +
+      '<div class="apps-grid">' + cards + '</div>' +
+      '<article class="card safety-card"><div class="card-head"><div><div class="card-title">本地只读边界</div><div class="card-desc">不登录、不联网查询额度、不写回任何应用目录</div></div><span class="badge ok">安全模式</span></div>' +
+      '<div class="safety-grid">' + safety + '</div></article>';
+  }
+
+  /* ------------------------------------------------------------- sessions */
+  function renderSessions() {
+    const view = $('view-sessions');
+    const data = state.sessions;
+    if (!data) {
+      view.innerHTML = '<div class="card">' + emptyState('正在读取会话列表…') + '</div>';
+      return;
+    }
+    const rows = data.items.map(function (s) {
+      const extraModels = s.models.length > 1 ? '<span class="model-more">+' + (s.models.length - 1) + ' 个模型</span>' : '';
+      return '<tr>' +
+        '<td>' + appChip(s.app) + '</td>' +
+        '<td>' + (s.project ? esc(s.project) : '<span class="muted">—</span>') + '</td>' +
+        '<td><span class="session-id" title="' + esc(s.session_id) + '">' + esc(String(s.session_id).slice(0, 14)) + (String(s.session_id).length > 14 ? '…' : '') + '</span></td>' +
+        '<td><div class="model-name">' + esc(s.primary_model) + '</div>' + extraModels + '</td>' +
+        '<td class="num">' + esc(fmtDateTime(s.last_ts)) + '</td>' +
+        '<td class="num strong">' + esc(fmtTokens(s.total_tokens)) + '</td>' +
+        '<td class="num">' + (s.calls > 0 ? fmtInt(s.calls) : '<span class="muted">—</span>') + '</td>' +
+        '<td class="num">' + costDisplay(s) + '</td>' +
+        '<td>' + modeBadge(s.measurement) + '</td>' +
+        '</tr>';
+    }).join('');
+    const table = rows
+      ? '<div class="card table-card"><div class="table-wrap"><table class="data-table sessions-table"><thead><tr>' +
+        '<th>应用</th><th>项目</th><th>会话</th><th>主要模型</th><th class="num">最近活跃</th><th class="num">总 Token</th><th class="num">调用</th><th class="num">费用</th><th>口径</th>' +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div></div>'
+      : '<div class="card">' + emptyState('当前筛选下暂无会话记录') + '</div>';
+    const more = data.items.length < data.total
+      ? '<div class="load-more-wrap"><button class="btn btn-ghost" id="loadMoreBtn" type="button">加载更多</button><span>已显示 ' + fmtInt(data.items.length) + ' / ' + fmtInt(data.total) + ' 个会话</span></div>'
+      : '<div class="load-more-wrap"><span>已显示全部 ' + fmtInt(data.total) + ' 个会话 · 按最近活跃排序</span></div>';
+    view.innerHTML =
+      '<div class="section-head"><div><h2>会话明细</h2><p>只展示项目目录名、会话短 ID、模型与用量；不提取、不保存、不展示标题、提示词和回复正文。</p></div>' +
+      '<span class="pill">' + fmtInt(data.total) + ' 个会话</span></div>' + table + more;
+  }
+  function loadMoreSessions() {
+    const btn = $('loadMoreBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '加载中…'; }
+    loadSessions(false).then(function () { renderSessions(); }).catch(function (err) {
+      toast(err.message || '加载会话失败', 'error');
+      if (btn) { btn.disabled = false; btn.textContent = '加载更多'; }
+    });
+  }
+
+  /* ------------------------------------------------------------- settings */
+  function codexAnchorPreviewText(rawValue) {
+    const raw = String(rawValue == null ? '' : rawValue).trim();
+    if (!raw) return '留空：不显示官方/本地口径对照。';
+    const compact = raw.replace(/[,\s]/g, '');
+    if (!/^\d+$/.test(compact)) return '需填写正整数（可带千分位逗号）。';
+    const off = Number(compact);
+    if (!isFinite(off) || off < 1 || off > 1e15) return '数字超出范围（1 到 1,000,000,000,000,000）。';
+    const codex = ((state.meta && state.meta.apps) || []).find(function (a) { return a.app === 'codex'; });
+    const local = Number((codex && codex.total_tokens) || 0);
+    if (!local) return '已填写 ' + fmtInt(off) + ' Token；本地暂无 Codex 用量可对比。';
+    return '对照预览：官方 ' + fmtTokens(off) + ' · 本地全时段 ' + fmtTokens(local) + ' ≈ 官方 ' + (local / off).toFixed(2) + ' 倍（仅口径说明，不是账单）。';
+  }
+  function renderSettings() {
+    const meta = state.meta;
+    const cfg = meta.config;
+    const fields = meta.price_fields;
+    const freePolicy = meta.free_policy || {};
+    const priceSnap = meta.price_snapshot || {};
+    const freeIncluded = cfg.include_free_models !== false;
+    const ovSummary = (state.overview && state.overview.summary) || {};
+    const rows = meta.pricing_rows.map(function (row) {
+      const cells = fields.map(function (f) {
+        const raw = row.price && row.price[f.key];
+        const val = raw === null || raw === undefined ? '' : String(raw);
+        return '<td class="num"><input class="price-input" type="number" min="0" step="0.0001" placeholder="—" data-field="' + esc(f.key) + '" value="' + esc(val) + '" aria-label="' + esc(row.model + ' ' + f.label) + '"></td>';
+      }).join('');
+      return '<tr data-model="' + esc(row.model) + '"><td><div class="model-name">' + esc(row.model) + (row.is_free ? '<span class="free-tag">FREE</span>' : '') + '</div>' + appMiniList(row.apps) + '</td>' +
+        '<td class="num muted">' + esc(fmtTokens(row.total_tokens)) + '</td>' + cells + '</tr>';
+    }).join('');
+    const priceTable = rows
+      ? '<div class="table-wrap"><table class="price-table"><thead><tr><th>模型</th><th class="num">已用 Token</th>' +
+        fields.map(function (f) { return '<th class="num">' + esc(f.label) + '</th>'; }).join('') +
+        '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+      : '<div class="empty-state">还没有模型记录，扫描后即可在这里填写单价。</div>';
+    const safety = (meta.safety || []).map(function (t) {
+      return '<li><span class="check">✓</span><span>' + esc(t) + '</span></li>';
+    }).join('');
+
+    const fx = Number(cfg.usd_to_cny || 7.2);
+    const exCny = (0.29 * fx).toFixed(2);
+    const exInputCny = (2 * fx).toFixed(2);
+    $('view-settings').innerHTML =
+      '<div class="section-head"><div><h2>设置</h2><p>单价和汇率仅保存在本机 data/config.json，保存后立即重新计算所有费用。</p></div>' +
+      '<button class="btn btn-ghost" type="button" id="rescanBtn2">重新扫描本地日志</button></div>' +
+      '<article class="card explain-card" style="margin-top:0;margin-bottom:16px"><div class="card-head"><div><div class="card-title">单价和 Token 怎么算成钱？</div>' +
+      '<div class="card-desc">按「每百万 Token 的美元单价」填写，分项计价后再相加</div></div><span class="badge info">计算说明</span></div>' +
+      '<div class="explain-grid"><div class="formula-box"><div class="formula-label">公式</div>' +
+      '<div class="formula-main">费用（USD） = Σ（分项 Token ÷ 100 万 × <b>分项单价</b>）</div>' +
+      '<div class="formula-sub">再把 USD 按 1 USD = ' + esc(cfg.usd_to_cny) + ' CNY 折算成页面显示货币。输入、缓存读、缓存写、输出分开算；Codex 已按 rollout 逐次拆分四项，只有旧格式汇总段才用「综合单价」。<b>所有费用均为 API 标价参考，不是官方账单；订阅套餐以月费和官方额度为准。</b></div></div>' +
+      '<div><ul class="explain-list">' +
+      '<li><b>例子 1（全普通输入）</b>：某模型输入单价 $2 / 百万 Token，用了 100 万输入 Token：100 万 ÷ 100 万 × $2 = $2，约 ¥' + esc(exInputCny) + '。</li>' +
+      '<li><b>例子 2（大部分命中缓存）</b>：同样 100 万 Token，若 90 万走缓存读（$0.1 / 百万）、10 万普通输入（$2 / 百万）：0.9 × $0.1 + 0.1 × $2 = $0.29，约 ¥' + esc(exCny) + '。</li>' +
+      '<li><b>结论</b>：Token 一样多，费用可能差近 7 倍；单价表里填 0 才是免费，留空表示未定价。</li>' +
+      '</ul></div></div></article>' +
+      '<div class="settings-grid">' +
+        '<article class="card"><div class="card-title">显示与汇率</div>' +
+          '<div class="form-grid">' +
+            '<label class="field"><span>显示货币</span><select id="currencySel">' +
+              '<option value="CNY"' + (cfg.currency === 'CNY' ? ' selected' : '') + '>人民币 CNY（¥）</option>' +
+              '<option value="USD"' + (cfg.currency === 'USD' ? ' selected' : '') + '>美元 USD（$）</option>' +
+            '</select></label>' +
+            '<label class="field"><span>1 USD 兑换 CNY</span><input id="fxRate" type="number" min="0.1" max="100" step="0.01" value="' + esc(cfg.usd_to_cny) + '"></label>' +
+          '</div><p class="form-hint">模型单价统一按「USD / 100 万 Token」填写；页面按上方汇率把估算费用折算成所选货币。</p></article>' +
+        '<article class="card"><div class="card-title">安全边界</div><ul class="check-list">' + safety + '</ul></article>' +
+      '</div>' +
+      '<article class="card" style="margin-bottom:16px"><div class="card-head"><div><div class="card-title">Free 模型统计</div>' +
+        '<div class="card-desc">带 -free / :free / (free) 等标记的模型默认计入，也可手动关闭（只影响统计与导出，不删除本地缓存）</div></div>' +
+        '<span class="badge ' + (freeIncluded ? 'ok' : 'warn') + '">' + esc(freeIncluded ? '当前：计入' : '当前：不计入') + '</span></div>' +
+        '<label class="toggle-row"><input type="checkbox" id="includeFreeToggle"' + (freeIncluded ? ' checked' : '') + '><span>将 Free 模型计入 Token 与费用统计<small>关闭后：总览、每日趋势、模型、应用、会话与导出都会排除 free 事件；重新开启立即恢复，不修改原始数据。</small></span></label>' +
+        '<p class="form-hint">' + esc(freePolicy.notice || '带 free 标记的模型默认按 0 元估算并标为 FREE；应用已有记录费用时优先保留。') + '</p>' +
+        '<p class="form-hint">当前筛选范围：Free 模型 ' + fmtInt(ovSummary.free_models || 0) + ' 个 · ' + fmtInt(ovSummary.free_events || 0) + ' 条事件 · ' + fmtTokens(ovSummary.free_tokens || 0) + ' Token · 记录费用 ' + money(ovSummary.free_cost_usd || 0) + '。</p></article>' +
+      '<article class="card" style="margin-bottom:16px"><div class="card-title">Codex 官网累计对照（可选手动锚点）</div>' +
+        '<div class="form-grid">' +
+          '<label class="field"><span>Codex 官方面板累计 Token（手动填写，不联网抓取）</span>' +
+            '<input id="codexAnchorInput" type="text" inputmode="numeric" placeholder="例如 12340000000；留空 = 不对比" value="' + esc(cfg.codex_official_tokens == null ? '' : cfg.codex_official_tokens) + '"></label>' +
+          '<div class="form-hint" id="codexAnchorPreview">' + esc(codexAnchorPreviewText(cfg.codex_official_tokens)) + '</div>' +
+        '</div>' +
+        '<p class="form-hint">只用于解释「本地 rollout 校准累计」与「官方面板」为什么不同（本地按 rollout 逐次调用去重，官方面板还可能包含自动审查 / 子代理 / 云端未写入本地日志的调用），不参与统计、不计入费用、不联网；可随时清空。</p></article>' +
+      '<article class="card price-card"><div class="card-head"><div><div class="card-title">模型单价</div>' +
+        '<div class="card-desc">内置 LiteLLM 精简快照 ' + fmtInt(priceSnap.count || 0) + ' 条（' + esc((priceSnap.source_commit || '').slice(0, 8) || '—') + ' · ' + esc(priceSnap.snapshot_date || cfg.price_snapshot_date || '—') + '）+ ' + fmtInt(priceSnap.preset_count || 0) + ' 条手工精校预置覆盖；下方为你可编辑的最高优先级配置 · 留空 = 未定价，填 0 = 免费</div></div>' +
+        '<button class="btn btn-dark" id="saveSettingsBtn" type="button">保存设置</button></div>' +
+        priceTable +
+        '<p class="form-hint">OpenCode 与 Cherry Studio 的记录自带费用字段时优先采用原始费用（Cherry Studio 按原币种折算，不把不同币种直接相加）；其余记录按上表估算，有用量的分项留空会按「未定价」处理（填 0 表示免费）。逐条拆分事件按 输入 / 缓存读 / 缓存写 / 输出 计价；只有汇总或旧格式段才通过「综合」单价估算。</p></article>';
+  }
+  function saveSettings() {
+    const cfg = state.meta.config;
+    const currency = $('currencySel').value;
+    const fxRaw = $('fxRate').value.trim();
+    const fx = Number(fxRaw);
+    if (!fxRaw || !isFinite(fx) || fx < 0.1 || fx > 100) { toast('汇率需填写 0.1 到 100 之间的数字', 'error'); return; }
+    const prices = {};
+    let invalidModel = '';
+    document.querySelectorAll('#view-settings tr[data-model]').forEach(function (tr) {
+      if (invalidModel) return;
+      const model = tr.dataset.model;
+      const entry = {};
+      let any = false;
+      let bad = false;
+      tr.querySelectorAll('input.price-input').forEach(function (inp) {
+        const raw = inp.value.trim();
+        if (raw === '') { entry[inp.dataset.field] = null; return; }
+        const num = Number(raw);
+        if (!isFinite(num) || num < 0) { bad = true; return; }
+        entry[inp.dataset.field] = num;
+        any = true;
+      });
+      if (bad) { invalidModel = model; return; }
+      if (any) prices[model] = entry;
+    });
+    if (invalidModel) { toast('模型「' + invalidModel + '」的单价填写有误，请填写非负数字或留空', 'error'); return; }
+    const anchorRaw = ($('codexAnchorInput') && $('codexAnchorInput').value || '').trim();
+    let anchorValue = null;
+    if (anchorRaw) {
+      const compact = anchorRaw.replace(/[,\s]/g, '');
+      if (!/^\d+$/.test(compact)) { toast('Codex 官方 Token 锚点需填写正整数或留空', 'error'); return; }
+      anchorValue = Number(compact);
+      if (!isFinite(anchorValue) || anchorValue < 1 || anchorValue > 1e15) { toast('Codex 官方 Token 锚点超出允许范围', 'error'); return; }
+    }
+    const freeToggle = $('includeFreeToggle');
+    const includeFree = freeToggle ? !!freeToggle.checked : cfg.include_free_models !== false;
+    const btn = $('saveSettingsBtn');
+    if (btn) { btn.disabled = true; btn.textContent = '保存中…'; }
+    setBusy(true, '正在保存设置并重算费用…');
+    api('/api/settings', { method: 'POST', body: { currency: currency, usd_to_cny: fx, prices: prices, codex_official_tokens: anchorValue, include_free_models: includeFree } })
+      .then(function () { return Promise.all([api('/api/meta'), api('/api/overview?' + queryString())]); })
+      .then(function (pair) {
+        state.meta = pair[0].meta;
+        state.overview = pair[1].overview;
+        updateHeaderControls();
+        renderSettings();
+        toast('设置已保存，费用已按新单价重算');
+      })
+      .catch(function (err) { toast(err.message || '保存设置失败', 'error'); })
+      .finally(function () {
+        setBusy(false);
+        if ($('saveSettingsBtn')) { $('saveSettingsBtn').disabled = false; $('saveSettingsBtn').textContent = '保存设置'; }
+      });
+  }
+
+  /* ------------------------------------------------------------- widget */
+  function renderWidget() {
+    const ov = state.overview;
+    if (!ov) return;
+    const s = ov.summary;
+    const total = Number(s.total_tokens) || 0;
+    const widgetMode = isWidgetMode();
+    const today = todayIso();
+    const todayRow = ov.daily.find(function (d) { return d.date === today; }) || { total: 0, cost_usd: 0, events: 0, calls: 0 };
+    const avg = s.avg_usd_per_million != null ? money(s.avg_usd_per_million) : '—';
+    const it = ov.integrity || { ok: false, checks: [], sources: [] };
+    const okCount = it.checks.filter(function (c) { return c.ok; }).length;
+    const pricedPct = clamp(s.cost_coverage_pct, 0, 100);
+
+    const appRows = ov.apps.map(function (a) {
+      const locked = a.measurement === 'unavailable';
+      return '<div class="w-row" title="' + esc(a.status_detail) + '">' +
+        appIconBadge(a.app) +
+        '<span class="w-row-name">' + esc(a.name) + '</span>' +
+        '<span class="w-row-val">' + (locked ? '未统计' : esc(fmtTokens(a.total_tokens))) +
+          '<small>' + (locked ? '加密未读取' : a.share.toFixed(1) + '%') + '</small></span></div>';
+    }).join('');
+    const appProgress = ov.apps.filter(function (a) { return Number(a.total_tokens) > 0; }).map(function (a) {
+      return '<span style="width:' + clamp(a.share, 0, 100).toFixed(2) + '%;background:' + esc(a.color) + '" title="' + esc(a.name + ' ' + a.share.toFixed(1) + '%') + '"></span>';
+    }).join('') || '<span style="width:100%;background:#e8e4da"></span>';
+
+    const modelRows = ov.models.slice(0, 4).map(function (m) {
+      const costPart = Number(m.cost_usd || 0) > 0 ? '费用 ' + money(m.cost_usd) + (Number(m.cost_share) > 0 ? ' · 占 ' + m.cost_share.toFixed(1) + '%' : '') : (Number(m.priced_tokens) > 0 ? '免费' : '未定价');
+      const avgPart = m.avg_usd_per_million != null ? ' · 均价 ' + money(m.avg_usd_per_million) : '';
+      return '<div class="w-row"><span class="w-row-name">' + esc(m.model) + '</span>' +
+        '<span class="w-row-val">' + esc(fmtTokens(m.total_tokens)) + '<small>' + esc(costPart + avgPart) + '</small></span></div>';
+    }).join('') || '<div class="w-sub">暂无模型记录</div>';
+
+    const sourceRows = (it.sources || []).map(function (src) {
+      const cls = sourceStateClass(src.status);
+      const meta = src.status === 'ok' ? fmtInt(src.records) + ' 条 · ' + fmtTokens(src.total_tokens) : sourceStateText(src.status);
+      return '<div class="w-src ' + cls + '" title="' + esc(src.detail + ' · ' + src.pretty_source_path) + '">' +
+        appIconBadge(src.app) +
+        '<span class="w-src-name">' + esc(src.name) + '</span><span class="w-src-meta">' + esc(meta) + '</span></div>';
+    }).join('');
+
+    $('view-widget').innerHTML =
+      '<div class="widget-head"><div><h2>小组件仪表盘</h2><p>紧凑卡片 · 适合小窗 / 副屏；可切换极简窗口（也可直接打开 ?widget=1）</p></div>' +
+        '<div class="widget-actions"><button class="btn" type="button" id="widgetRefreshBtn">刷新数据</button>' +
+        '<button class="btn btn-dark" type="button" data-toggle-widget="' + (widgetMode ? '0' : '1') + '">' + (widgetMode ? '退出极简' : '极简窗口') + '</button></div></div>' +
+      '<div class="widget-grid">' +
+        '<article class="w-card w-hero"><div class="w-label"><span>总 Token 用量</span><span class="w-tag">' + esc(ov.range.label) + '</span></div>' +
+          '<div class="w-value">' + esc(fmtTokens(total)) + '</div>' +
+          '<div class="w-sub">' + fmtInt(total) + ' Token · ' + fmtInt(s.apps_used) + ' 个应用 · ' + fmtInt(s.models) + ' 个模型</div>' +
+          '<div class="w-spark">' + sparklineSvg(ov.daily) + '</div></article>' +
+        '<article class="w-card"><div class="w-label"><span>API 标价参考</span><span class="w-tag">非账单</span></div>' +
+          '<div class="w-value">' + money(s.cost_total_usd) + '</div>' +
+          '<div class="w-progress"><span style="width:' + pricedPct.toFixed(1) + '%;background:var(--accent)"></span></div>' +
+          '<div class="w-sub">覆盖 ' + Number(s.cost_coverage_pct || 0).toFixed(1) + '% · 均价 ' + esc(avg) + ' / 百万<br>缓存命中 ' + Number(s.cache_hit_rate_pct || 0).toFixed(1) + '% · 参考省 ' + esc(money(s.cache_savings_usd || 0)) + '<br>未定价 ' + esc(fmtTokens(s.cost_unknown_tokens)) + ' Token<br>Free ' + (s.free_included === false ? '已排除 ' : '已计入 ') + esc(fmtTokens(s.free_tokens || 0)) + ' Token</div></article>' +
+        '<article class="w-card"><div class="w-label"><span>今日用量</span><span class="w-tag">' + esc(today.slice(5)) + '</span></div>' +
+          '<div class="w-value">' + esc(fmtTokens(todayRow.total || 0)) + '</div>' +
+          '<div class="w-sub">已定价费用 ' + esc(money(todayRow.cost_usd || 0)) + '<br>' + fmtInt(todayRow.events || 0) + ' 条记录' +
+          (todayRow.cost_unknown_tokens ? ' · 未定价 ' + esc(fmtTokens(todayRow.cost_unknown_tokens)) : '') + '</div></article>' +
+        '<article class="w-card"><div class="w-label"><span>会话与活跃</span><span class="w-tag">连续 ' + fmtInt(s.streak_current) + ' 天</span></div>' +
+          '<div class="w-value">' + fmtInt(s.sessions) + '<small>会话</small></div>' +
+          '<div class="w-sub">活跃 ' + fmtInt(s.active_days) + ' 天 · 最长连续 ' + fmtInt(s.streak_longest) + ' 天<br>' + fmtInt(s.calls) + ' 次调用 · ' + fmtInt(s.events) + ' 条记录</div></article>' +
+        '<article class="w-card w-wide"><div class="w-label"><span>应用分布</span><span class="w-tag">' + fmtInt(s.apps_used) + ' 个有用量</span></div>' +
+          '<div class="w-progress">' + appProgress + '</div><div class="w-rows">' + appRows + '</div></article>' +
+        '<article class="w-card w-wide"><div class="w-label"><span>模型 Top 4</span><span class="w-tag">按 Token</span></div>' +
+          '<div class="w-rows">' + modelRows + '</div><div class="w-sub" style="margin-top:6px">费用结合单价看：Token 多不等于花钱多。</div></article>' +
+        '<article class="w-card w-wide"><div class="w-label"><span>链路与自检</span><span class="w-tag">' + okCount + '/' + it.checks.length + ' 通过</span></div>' +
+          '<div class="w-sources">' + sourceRows + '</div>' + (it.ok ? '' : '<div class="w-sub" style="color:#9c3e32">自检发现异常，请到总览查看明细。</div>') + '</article>' +
+        '<article class="w-card"><div class="w-label"><span>单价小知识</span><span class="w-tag">公式</span></div>' +
+          '<div class="w-tip">Token 数 ÷ 100 万 × 单价 = 费用</div>' +
+          '<div class="w-sub">缓存读取通常最便宜；单价越高的模型，同样 Token 越贵。未定价不按 0 元算。页面金额是 API 标价参考，不是官方账单。</div></article>' +
+      '</div>' +
+      '<div class="widget-foot"><span>更新于 ' + esc(fmtTime(ov.generated_at)) + ' · 只读本地数据，不联网' + (state.autoRefresh > 0 ? ' · 每 ' + state.autoRefresh + ' 秒自动刷新（仅本机局部刷新，不触发扫描）' : '') + '</span><span>当前筛选：' + esc(ov.range.label) + ' · ' + (state.app === 'all' ? '全部应用' : esc(appInfo(state.app).name)) + '</span></div>';
+  }
+
+  /* ------------------------------------------------------------- events */
+  function bindGlobalEvents() {
+    $('rangeSeg').addEventListener('click', function (ev) {
+      const btn = ev.target.closest ? ev.target.closest('button[data-range]') : null;
+      if (!btn || btn.dataset.range === state.range) return;
+      state.range = btn.dataset.range;
+      onFilterChanged();
+    });
+    $('appFilter').addEventListener('change', function (ev) {
+      state.app = ev.target.value;
+      onFilterChanged();
+    });
+    $('refreshBtn').addEventListener('click', refreshAll);
+    $('tabs').addEventListener('click', function (ev) {
+      const btn = ev.target.closest ? ev.target.closest('button[data-tab]') : null;
+      if (btn) switchTab(btn.dataset.tab);
+    });
+    document.addEventListener('input', function (ev) {
+      if (ev.target && ev.target.id === 'modelSearch') {
+        state.modelQuery = ev.target.value;
+        renderModelsTable();
+      }
+      if (ev.target && ev.target.id === 'codexAnchorInput') {
+        const preview = $('codexAnchorPreview');
+        if (preview) preview.textContent = codexAnchorPreviewText(ev.target.value);
+      }
+    });
+    document.addEventListener('click', function (ev) {
+      const t = ev.target;
+      if (!t || !t.closest) return;
+      const goto = t.closest('[data-goto]');
+      if (goto) { switchTab(goto.dataset.goto); return; }
+      const appSession = t.closest('[data-app-session]');
+      if (appSession) {
+        const app = appSession.dataset.appSession;
+        state.app = app;
+        const sel = $('appFilter'); if (sel) sel.value = app;
+        state.sessions = null;
+        updateHeaderControls();
+        switchTab('sessions');
+        return;
+      }
+      if (t.closest('#loadMoreBtn')) { loadMoreSessions(); return; }
+      if (t.closest('#rescanBtn2')) { refreshAll(); return; }
+      if (t.closest('#saveSettingsBtn')) { saveSettings(); return; }
+      const widgetToggle = t.closest('[data-toggle-widget]');
+      if (widgetToggle) { setWidgetMode(widgetToggle.dataset.toggleWidget === '1'); return; }
+      if (t.closest('#widgetRefreshBtn')) { refreshAll(); return; }
+      if (t.closest('#retryBtn')) { state.tab = tabFromHash(); try { history.replaceState(null, '', '#' + state.tab); } catch (e) {} bootstrap(); return; }
+    });
+  }
+
+  window.addEventListener('hashchange', function () {
+    if (!state.overview) return;
+    const tab = tabFromHash();
+    if (tab !== state.tab) switchTab(tab);
+  });
+  document.addEventListener('DOMContentLoaded', function () {
+    bindGlobalEvents();
+    bootstrap();
+  });
+})();
+</script>
+</body>
+</html>

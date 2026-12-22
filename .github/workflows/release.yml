@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-release:
+    name: Build Windows release packages
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry & target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core-rust/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('core-rust/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      - name: Build Rust release binaries
+        working-directory: core-rust
+        run: cargo build --release --locked
+
+      - name: Run unit and parity tests
+        shell: pwsh
+        run: |
+          $env:TOKEN_LEDGER_PYTHON = (Get-Command python).Source
+          python -m unittest discover -s tests -p "test_*.py"
+
+      - name: Package single-file and portable zips
+        shell: pwsh
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\package_single_exe.ps1
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\package_portable.ps1
+          Get-ChildItem dist -File | Format-Table Name, Length
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: TokenLedger-release-zips
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS*.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $files = @(Get-ChildItem dist -File -Filter "*.zip" | ForEach-Object { $_.FullName })
+          $files += @(Get-ChildItem dist -File -Filter "SHA256SUMS*.txt" | ForEach-Object { $_.FullName })
+          if ($files.Count -eq 0) { throw "No release assets found in dist/" }
+          gh release create $tag @files --title "Token Ledger $tag" --generate-notes

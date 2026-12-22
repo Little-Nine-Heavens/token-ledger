@@ -1,0 +1,32 @@
+name: Feature request
+description: 建议新的只读数据源、界面改进或打包体验
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题
+      placeholder: 例如：希望小组件能按应用快速切换时间范围。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+    validations:
+      required: true
+  - type: dropdown
+    id: safety
+    attributes:
+      label: 是否涉及新的数据源或联网能力？
+      options:
+        - 否，仅界面 / 本地汇总改进
+        - 是，新的本地只读数据源（请说明路径与格式）
+        - 是，需要联网或调用厂商接口（请先阅读红线）
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: |
+        提醒：本项目不接受抓包、读进程内存、破解加密库、读取凭据 / 正文或调用在线接口的方案；Antigravity 暂不接入。

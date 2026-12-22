@@ -1,0 +1,71 @@
+name: Bug report
+description: 报告可复现的错算、漏检、界面或打包问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请确认：**不要粘贴 API Key、Cookie、对话正文或未脱敏的本地日志**。
+  - type: dropdown
+    id: app
+    attributes:
+      label: 涉及应用
+      options:
+        - OpenCode
+        - Codex
+        - WorkBuddy
+        - Cherry Studio
+        - Claude Code
+        - Cline / Roo / Kilo
+        - TraeWork CN
+        - 汇总 / 总览 / 小组件
+        - 构建 / 打包 / 托盘
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Token Ledger 版本
+      placeholder: 例如 1.8.0
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: 运行方式
+      options:
+        - TokenLedger.exe 单文件版
+        - TokenLedger-win64 便携版
+        - ledger-core.exe serve
+        - ledger-core.exe tray
+        - Python 回退模式
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: 1. 打开… 2. 筛选… 3. 看到…
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果 vs 实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: 脱敏诊断信息（可选）
+      description: 可附上界面自检结果、界面截图或 API 返回中不含隐私的汇总数字。
+      render: text
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 隐私确认
+      options:
+        - label: 我已确认内容中不含 API Key、Cookie、对话正文或其他敏感信息
+          required: true
